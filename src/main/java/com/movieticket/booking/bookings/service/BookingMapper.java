@@ -3,6 +3,7 @@ import com.movieticket.booking.payment.gateway.PaymentResult;
 import com.movieticket.booking.bookings.dao.BookingSeatDao;
 import com.movieticket.booking.payment.dao.PaymentDao;
 import com.movieticket.booking.bookings.dto.BookingResponse;
+import com.movieticket.booking.bookings.dto.BookingTicketResponse;
 import com.movieticket.booking.bookings.entity.Booking;
 import com.movieticket.booking.commonutil.enums.PaymentType;
 import com.movieticket.booking.payment.entity.Payment;
@@ -14,20 +15,23 @@ import java.util.List;
 public class BookingMapper {
 
     private final PaymentDao paymentDao;
-    private final BookingSeatDao bookingSeatDao;
+    private final BookingTicketMapper bookingTicketMapper;
 
-    public BookingMapper(PaymentDao paymentDao, BookingSeatDao bookingSeatDao) {
+    public BookingMapper(PaymentDao paymentDao, BookingTicketMapper bookingTicketMapper) {
         this.paymentDao = paymentDao;
-        this.bookingSeatDao = bookingSeatDao;
+        this.bookingTicketMapper = bookingTicketMapper;
     }
 
     public BookingResponse toResponse(Booking booking) {
+        List<BookingTicketResponse> tickets = bookingTicketMapper.resolveTickets(booking);
+
         BookingResponse response = new BookingResponse();
         response.setBookingId(booking.getId());
         response.setStatus(booking.getStatus());
         response.setShowId(booking.getShow().getId());
         response.setSeatId(booking.getSeat().getId());
-        response.setSeatIds(resolveSeatIds(booking));
+        response.setTickets(tickets);
+        response.setSeatIds(tickets.stream().map(BookingTicketResponse::getSeatId).toList());
         response.setTicketCount(booking.getTicketCount());
         response.setTotalPrice(booking.getTotalPrice());
         response.setPricing(BookingPricingMapper.toPriceBreakdown(booking));
@@ -59,16 +63,5 @@ public class BookingMapper {
         info.setFailureCode(payment.getFailureCode());
         info.setFailureMessage(payment.getFailureMessage());
         return info;
-    }
-
-    private List<Long> resolveSeatIds(Booking booking) {
-        List<Long> seatIds = bookingSeatDao.findByBooking_Id(booking.getId()).stream()
-                .map(bookingSeat -> bookingSeat.getSeat().getId())
-                .sorted()
-                .toList();
-        if (seatIds.isEmpty()) {
-            return List.of(booking.getSeat().getId());
-        }
-        return seatIds;
     }
 }

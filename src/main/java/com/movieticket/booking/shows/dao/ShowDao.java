@@ -15,6 +15,21 @@ public interface ShowDao extends JpaRepository<Show, Long> {
     @Query("""
             SELECT s FROM Show s
             JOIN FETCH s.movie m
+            WHERE s.screen.id = :screenId
+              AND s.startTime >= :searchFrom
+              AND s.startTime < :windowEnd
+              AND (:excludeShowId IS NULL OR s.id <> :excludeShowId)
+            ORDER BY s.startTime ASC
+            """)
+    List<Show> findScheduleCandidates(
+            @Param("screenId") Long screenId,
+            @Param("searchFrom") LocalDateTime searchFrom,
+            @Param("windowEnd") LocalDateTime windowEnd,
+            @Param("excludeShowId") Long excludeShowId);
+
+    @Query("""
+            SELECT s FROM Show s
+            JOIN FETCH s.movie m
             JOIN FETCH s.theater t
             JOIN FETCH s.screen sc
             WHERE LOWER(t.city) = LOWER(:city)

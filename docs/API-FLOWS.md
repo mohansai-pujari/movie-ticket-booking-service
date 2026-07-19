@@ -31,7 +31,7 @@ Step-by-step guides for common client journeys. For request/response contracts, 
 | Book a ticket (first time) | Movies (**city**) → Shows (**city**) → **Seats** → **POST booking** → Invoice | [§1 Happy-path booking](#1-happy-path-booking-new-ticket) |
 | Browse by theater schedule | Theaters (**city**) → Schedule (**city+date**) → Seats | [§1a Theater-first browse](#1a-theater-first-browse) |
 | Check if theater allows cancel | **GET theater** (`cancellation: AVAILABLE`) | [§1](#1-happy-path-booking-new-ticket) |
-| Book multiple seats | Same as above; use `seatIds[]` on POST | [§1](#1-happy-path-booking-new-ticket) |
+| Book multiple seats (mixed tiers OK) | Same as above; use `seatIds[]` on POST → `tickets[]` on GET detail | [§1](#1-happy-path-booking-new-ticket) |
 | Retry after network timeout | **POST booking** with same `Idempotency-Key` | [§2 Idempotent retry](#2-idempotent-retry-after-timeout) |
 | Seat taken — pick another | **GET seats** again → **POST booking** | [§3 Seat unavailable recovery](#3-seat-unavailable-recovery) |
 | Payment failed — try again | **GET booking** (optional) → **POST booking** (new seat/key) | [§4 Payment failure recovery](#4-payment-failure-recovery) |
@@ -117,7 +117,8 @@ flowchart TD
 | 1 | `POST /v1/movies` | Create movie; note auto-generated `id` |
 | 2 | `POST /v1/theaters` | Create theater with **`city`**, screens auto-provisioned |
 | 3 | `POST /v1/theaters/{id}/screens/{screenId}/seats/bulk` | Seat layout (REGULAR/GOLD/PLATINUM) |
-| 4 | `POST /v1/shows` | Schedule showtime (movie + theater + screen) |
+| 4 | `POST /v1/shows` | Schedule showtime (movie + theater + screen); **screen must be free** for runtime + buffer |
+| 4b | `PUT /v1/shows/{id}` | Reschedule or change movie/screen (same conflict rules) |
 | 5 | `POST /v1/discount-codes` | Optional promotional codes |
 
 ```bash
@@ -130,6 +131,8 @@ curl -X POST http://localhost:8080/v1/theaters -H "Content-Type: application/jso
 curl -X POST http://localhost:8080/v1/shows -H "Content-Type: application/json" \
   -d '{"movieId":1,"theaterId":1,"screenId":1,"startTime":"2026-08-01T18:00:00"}'
 ```
+
+**Schedule rule:** Each show blocks the screen for `startTime + movie.durationMinutes + app.show.turnaround-buffer-minutes` (default **10** min). Overlap → `409 SCREEN_SCHEDULE_CONFLICT`. Example: 120 min movie at 10:00 blocks until 12:10; next show may start at 12:10.
 
 ---
 
@@ -371,7 +374,7 @@ Optional: `GET /v1/bookings/{id}` to inspect `payment.failureCode` before retryi
 
 | Step | API | When |
 |------|-----|------|
-| 1 | `GET /v1/bookings/{id}` | Anytime after booking id is known |
+| 1 | `GET /v1/bookings/{id}` | Anytime after booking id is known — includes `tickets[]` for all seats |
 
 No `userReference` required on this endpoint (v1 — no auth). Returns same shape as POST success response.
 
@@ -448,7 +451,7 @@ curl "http://localhost:8080/v1/bookings/10/invoices?userReference=user-42"
 curl "http://localhost:8080/v1/bookings?userReference=user-42"
 ```
 
-Returns summary list: movie, theater, seat label, show times, total price.
+Returns summary list: movie, theater, comma-separated seat labels (all seats in booking), show times, dominant pricing tier, total price. For per-seat category and full pricing, use `GET /v1/bookings/{id}`.
 
 ---
 
@@ -602,7 +605,8 @@ flowchart TD
 | Use removed `/v1/theaters/{id}/screens` | Use `GET /v1/theaters/{id}` (nested screens) or `GET /v1/screens?city=&theaterId=` |
 | Use removed `/v1/health` or `health/` package | Use `GET /actuator/health` (ops only, not `/v1/`) |
 | Expect all future shows when `date` omitted | Default is **today only** — use movie `upcomingShows` or search from tomorrow |
-| POST booking without checking seats | Always `GET /v1/shows/{id}/seats` first |
+| Schedule overlapping shows on same screen | Respect blocked window or get `409 SCREEN_SCHEDULE_CONFLICT` |
+| Update show into another show's window | `PUT /v1/shows/{id}` returns `409 SCREEN_SCHEDULE_CONFLICT` |
 | New idempotency key on timeout retry | Reuse same `Idempotency-Key` + same body |
 | Same idempotency key after payment failure | Use **new** key; refresh seat map |
 | Invoice before confirmation | Wait for `201` with `status: CONFIRMED` |
@@ -626,6 +630,7 @@ flowchart TD
 
 | Date | Change |
 |------|--------|
+| 2026-07-20 | **Show schedule validation** — create/update checks screen blocked window; `PUT /v1/shows/{id}`; `app.show.turnaround-buffer-minutes` |
 | 2026-07-19 | **Fail-safe errors** — all API failures return consistent `ErrorResponse`; see [API-DOCUMENTATIONS.md](./API-DOCUMENTATIONS.md#error-response-shape) |
 | 2026-07-19 | **Mock APIs in Swagger** — tag `6. Mock (dev only)`; status endpoint in seed flow |
 | 2026-07-19 | **Show `showDate`/`dayOfWeek`**; movie detail `todayShows`/`upcomingShows`; mock multi-movie schedules; pricing pipeline + discount strategies |

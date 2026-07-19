@@ -188,7 +188,7 @@ public class GlobalExceptionHandler {
                     ErrorCodes.CANCELLATION_WINDOW_CLOSED ->
                     HttpStatus.UNPROCESSABLE_ENTITY;
             case ErrorCodes.PAYMENT_GATEWAY_ERROR -> HttpStatus.BAD_GATEWAY;
-            case ErrorCodes.DUPLICATE_REQUEST -> HttpStatus.CONFLICT;
+            case ErrorCodes.SCREEN_SCHEDULE_CONFLICT, ErrorCodes.DUPLICATE_REQUEST -> HttpStatus.CONFLICT;
             case ErrorCodes.BOOKING_WORKFLOW_ERROR -> HttpStatus.INTERNAL_SERVER_ERROR;
             default -> HttpStatus.INTERNAL_SERVER_ERROR;
         };

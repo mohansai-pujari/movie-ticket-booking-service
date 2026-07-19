@@ -17,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -45,9 +46,23 @@ public class ShowController {
             description = """
                     Schedules a show for a movie on a theater screen. Requires existing movie, theater, and screen.
                     `price` is optional when the screen already has seats (defaults to minimum seat base price).
+                    Screen must be free for `[startTime, startTime + movie duration + turnaround buffer]` — see `app.show.turnaround-buffer-minutes`.
                     """)
     public ShowResponse createShow(@RequestBody ShowCreateRequest request) {
         return showService.createShow(request);
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Update showtime",
+            description = """
+                    Updates movie, screen, start time, and/or price. Same validation as create, including screen
+                    schedule conflict check (excluding this show). Returns `409 SCREEN_SCHEDULE_CONFLICT` when the
+                    updated window overlaps another show on the same screen.
+                    """)
+    public ResponseEntity<ShowResponse> updateShow(
+            @Parameter(description = "Show id") @PathVariable Long id,
+            @RequestBody ShowCreateRequest request) {
+        return ResponseEntity.ok(showService.updateShow(id, request));
     }
 
     @GetMapping

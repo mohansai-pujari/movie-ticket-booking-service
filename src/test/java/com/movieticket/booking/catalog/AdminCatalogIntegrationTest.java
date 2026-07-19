@@ -14,8 +14,11 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDateTime;
 
+import java.time.format.DateTimeFormatter;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -96,6 +99,73 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
                         .content(showBody))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    @DisplayName("POST /v1/shows returns 409 when screen schedule conflicts")
+    void createShowRejectsScheduleConflict() throws Exception {
+        CatalogSetup setup = seedCatalogViaApi();
+        LocalDateTime firstStart = LocalDateTime.now().plusDays(2).withHour(10).withMinute(0).withSecond(0).withNano(0);
+
+        createShowViaApi(setup, firstStart);
+
+        LocalDateTime conflictingStart = firstStart.plusHours(1);
+        mockMvc.perform(post("/v1/shows")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(showBody(setup, conflictingStart)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("SCREEN_SCHEDULE_CONFLICT"));
+    }
+
+    @Test
+    @DisplayName("POST /v1/shows allows show after prior blocked window ends")
+    void createShowAllowsNonOverlappingSlot() throws Exception {
+        CatalogSetup setup = seedCatalogViaApi();
+        LocalDateTime firstStart = LocalDateTime.now().plusDays(2).withHour(10).withMinute(0).withSecond(0).withNano(0);
+
+        createShowViaApi(setup, firstStart);
+
+        LocalDateTime secondStart = firstStart.plusMinutes(130);
+        mockMvc.perform(post("/v1/shows")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(showBody(setup, secondStart)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.startTime").exists());
+    }
+
+    @Test
+    @DisplayName("PUT /v1/shows/{id} returns 409 when update causes schedule conflict")
+    void updateShowRejectsScheduleConflict() throws Exception {
+        CatalogSetup setup = seedCatalogViaApi();
+        LocalDateTime firstStart = LocalDateTime.now().plusDays(2).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime secondStart = firstStart.plusMinutes(130);
+
+        createShowViaApi(setup, firstStart);
+        long secondShowId = createShowViaApi(setup, secondStart);
+
+        LocalDateTime conflictingUpdate = firstStart.plusHours(1);
+        mockMvc.perform(put("/v1/shows/{id}", secondShowId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(showBody(setup, conflictingUpdate)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("SCREEN_SCHEDULE_CONFLICT"));
+    }
+
+    @Test
+    @DisplayName("PUT /v1/shows/{id} updates show when schedule remains free")
+    void updateShowSuccess() throws Exception {
+        CatalogSetup setup = seedCatalogViaApi();
+        LocalDateTime start = LocalDateTime.now().plusDays(3).withHour(15).withMinute(0).withSecond(0).withNano(0);
+        long showId = createShowViaApi(setup, start);
+
+        LocalDateTime updatedStart = start.plusHours(2);
+        mockMvc.perform(put("/v1/shows/{id}", showId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(showBody(setup, updatedStart)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(showId))
+                .andExpect(jsonPath("$.startTime").value(
+                        updatedStart.withSecond(0).withNano(0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)));
     }
 
     @Test
@@ -205,6 +275,26 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isCreated());
 
         return new CatalogSetup(movieId, theaterId, screenId);
+    }
+
+    private long createShowViaApi(CatalogSetup setup, LocalDateTime startTime) throws Exception {
+        MvcResult result = mockMvc.perform(post("/v1/shows")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(showBody(setup, startTime)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+    }
+
+    private String showBody(CatalogSetup setup, LocalDateTime startTime) {
+        return """
+                {
+                  "movieId": %d,
+                  "theaterId": %d,
+                  "screenId": %d,
+                  "startTime": "%s"
+                }
+                """.formatted(setup.movieId(), setup.theaterId(), setup.screenId(), startTime);
     }
 
     private record CatalogSetup(long movieId, long theaterId, long screenId) {

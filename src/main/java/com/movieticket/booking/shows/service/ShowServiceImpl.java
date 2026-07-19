@@ -42,15 +42,18 @@ public class ShowServiceImpl implements ShowService {
     private final ScreenDao screenDao;
     private final SeatDao seatDao;
     private final ScreenPriceRangeService screenPriceRangeService;
+    private final ShowScheduleValidator showScheduleValidator;
 
     public ShowServiceImpl(ShowDao showDao, MovieDao movieDao, TheaterDao theaterDao, ScreenDao screenDao,
-                           SeatDao seatDao, ScreenPriceRangeService screenPriceRangeService) {
+                           SeatDao seatDao, ScreenPriceRangeService screenPriceRangeService,
+                           ShowScheduleValidator showScheduleValidator) {
         this.showDao = showDao;
         this.movieDao = movieDao;
         this.theaterDao = theaterDao;
         this.screenDao = screenDao;
         this.seatDao = seatDao;
         this.screenPriceRangeService = screenPriceRangeService;
+        this.showScheduleValidator = showScheduleValidator;
     }
 
     @Override
@@ -71,8 +74,37 @@ public class ShowServiceImpl implements ShowService {
         show.setScreen(screen);
         show.setStartTime(request.getStartTime());
         show.setPrice(resolveReferencePrice(request.getPrice(), screen.getId()));
+        showScheduleValidator.assertScreenAvailable(screen.getId(), movie, show.getStartTime(), null);
         show = showDao.save(show);
         log.debug("Show created showId={} movieId={} theaterId={} screenId={} startTime={}",
+                show.getId(), movie.getId(), theater.getId(), screen.getId(), show.getStartTime());
+        return toResponse(show);
+    }
+
+    @Override
+    public ShowResponse updateShow(Long id, ShowCreateRequest request) {
+        validateCreateRequest(request);
+
+        Show show = showDao.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Show not found with id=" + id));
+
+        Movie movie = movieDao.findById(request.getMovieId())
+                .orElseThrow(() -> new ResourceNotFoundException("Movie not found with id=" + request.getMovieId()));
+        Theater theater = theaterDao.findById(request.getTheaterId())
+                .orElseThrow(() -> new ResourceNotFoundException("Theater not found with id=" + request.getTheaterId()));
+        Screen screen = screenDao.findByIdAndTheater_Id(request.getScreenId(), request.getTheaterId())
+                .orElseThrow(() -> new ValidationException(
+                        "Screen id=" + request.getScreenId() + " does not belong to theater id=" + request.getTheaterId()));
+
+        showScheduleValidator.assertScreenAvailable(screen.getId(), movie, request.getStartTime(), show.getId());
+
+        show.setMovie(movie);
+        show.setTheater(theater);
+        show.setScreen(screen);
+        show.setStartTime(request.getStartTime());
+        show.setPrice(resolveReferencePrice(request.getPrice(), screen.getId()));
+        show = showDao.save(show);
+        log.debug("Show updated showId={} movieId={} theaterId={} screenId={} startTime={}",
                 show.getId(), movie.getId(), theater.getId(), screen.getId(), show.getStartTime());
         return toResponse(show);
     }

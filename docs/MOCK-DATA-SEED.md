@@ -59,7 +59,7 @@ Seat layouts and show schedules are generated in code (`MockSeatLayoutGenerator`
 
 ### Shows
 
-- **Same day, same screen:** 4 movies on tomorrow at 10:00, 14:00, 18:00, 21:00 (different titles)
+- **Same day, same screen:** 4 movies on tomorrow at 10:00, 14:00, 18:00, 21:00 (different titles) — spaced to satisfy schedule validation (runtime + 10 min buffer)
 - **Day after:** 2 movies at 14:00 and 18:00
 - **Next Saturday:** 2 movies at 14:00 and 18:00 (for weekend surge testing at dynamic-pricing theaters)
 - **Next Sunday:** 1 movie at 18:00
@@ -130,6 +130,7 @@ curl "http://localhost:8080/v1/shows?city=Mumbai&screenId=1&date=2026-07-20"
 curl "http://localhost:8080/v1/movies/1?city=Mumbai"
 curl "http://localhost:8080/v1/discount-codes/catalog?currentlyValid=true"
 curl "http://localhost:8080/v1/bookings?userReference=demo-alice-mumbai"
+# List response: comma-separated seatLabel per booking; use GET /v1/bookings/{id} for tickets[] detail
 ```
 
 ## Security note
@@ -155,5 +156,6 @@ Consider manually after seed:
 |-------|-----|
 | `Mock seed APIs are disabled` | Set `app.mock.enabled=true` |
 | `already seeded` | Use fresh DB or restart app with truncated tables |
+| `SCREEN_SCHEDULE_CONFLICT` on manual show create | Another show blocks that screen window — pick a non-overlapping `startTime` or adjust `app.show.turnaround-buffer-minutes` |
 | Cancel skipped in outcome | Theater has `cancellationEnabled=false` (by design for Eros, Sagar, Alka) |
 | User flow before admin | Run admin seed first |

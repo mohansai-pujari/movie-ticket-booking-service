@@ -27,7 +27,8 @@ This service manages movie ticket bookings: browsing movies and showtimes, selec
 - Support tiered pricing (Regular/Gold/Platinum seats), optional discount codes, platform fees, and GST on bookings
 - Generate payment invoices on confirmation and refund invoices on cancellation; retain all invoices for audit
 - Support city-scoped catalog browsing (BookMyShow-style discovery) with **mandatory `city`** on list/search APIs
-- Provide admin create APIs for movies, theaters (with city), shows, and discount coupons
+- Provide admin create/update APIs for movies, theaters (with city), shows, and discount coupons
+- Enforce **screen schedule availability** on show create/update (movie runtime + configurable turnaround buffer)
 - Support show discovery with **calendar date and day-of-week** on showtimes (weekend surge testing)
 - Provide **movie detail with today and upcoming showtimes** when city is supplied
 - Optional **mock demo seed** for local presentations (theaters, multi-movie schedules, sample bookings)
@@ -74,7 +75,8 @@ Canonical contracts: [API-DOCUMENTATIONS.md](./API-DOCUMENTATIONS.md). Base path
 | GET | `/v1/theaters/{id}/schedule?city=&date=` | Schedule grouped by screen |
 | POST | `/v1/theaters/{theaterId}/screens/{screenId}/seats/bulk` | Bulk-create seats (REGULAR/GOLD/PLATINUM) |
 | GET | `/v1/screens?city=` | Screens in city |
-| POST | `/v1/shows` | Create showtime |
+| POST | `/v1/shows` | Create showtime (screen schedule validation) |
+| PUT | `/v1/shows/{id}` | Update showtime (conflict check excludes current show) |
 | GET | `/v1/shows?city=&screenId=` | Search showtimes in city |
 | GET | `/v1/shows/{id}` | Show details + `showDate`, `dayOfWeek` |
 | GET | `/v1/shows/{id}/seats` | Seat map — availability + pricing |
@@ -82,8 +84,8 @@ Canonical contracts: [API-DOCUMENTATIONS.md](./API-DOCUMENTATIONS.md). Base path
 | GET | `/v1/discount-codes` | List discount coupons (`?active=`, `?code=`) |
 | GET | `/v1/discount-codes/catalog` | Full coupon catalog (description, criteria, voucher type) |
 | POST | `/v1/bookings` | Create booking (lock → pay → confirm) |
-| GET | `/v1/bookings` | List user bookings (`ongoing` / `upcomingevents`) |
-| GET | `/v1/bookings/{id}` | Booking + payment summary |
+| GET | `/v1/bookings` | List user bookings — summary with comma-separated seat labels (`ongoing` / `upcomingevents`) |
+| GET | `/v1/bookings/{id}` | Booking detail + payment summary + `tickets[]` for all seats |
 | GET | `/v1/bookings/{id}/payment` | Payment record (`type=CHARGE` \| `REFUND`) |
 | GET | `/v1/bookings/{id}/invoice` | Single invoice (`type=PAYMENT` \| `REFUND`) |
 | GET | `/v1/bookings/{id}/invoices` | All invoices for audit |
@@ -121,6 +123,7 @@ Canonical contracts: [API-DOCUMENTATIONS.md](./API-DOCUMENTATIONS.md). Base path
 | Authenticate and authorize booking operations | [§12 — Security (v1 Baseline)](./DESIGNDOCUMENTATION.md#12-security-v1-baseline) |
 | Structured logging and health check endpoints | [§13 — Observability](./DESIGNDOCUMENTATION.md#13-observability) |
 | Consistent, fail-safe API error responses | [§10 — Error Handling](./DESIGNDOCUMENTATION.md#10-error-handling) |
+| Show screen schedule (no overlapping blocked windows) | [§9 — API Design](./DESIGNDOCUMENTATION.md#9-api-design), `app.show.turnaround-buffer-minutes` |
 
 ## Related Design Topics
 

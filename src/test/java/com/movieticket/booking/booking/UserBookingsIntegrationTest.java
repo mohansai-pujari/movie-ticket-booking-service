@@ -24,6 +24,27 @@ class UserBookingsIntegrationTest extends AbstractIntegrationTest {
     private MockMvc mockMvc;
 
     @Test
+    @DisplayName("GET /v1/bookings?eventFilter=upcomingevents includes all seat labels per booking")
+    void upcomingEventsIncludesAllSeatLabels() throws Exception {
+        TwoSeatData data = seedShowWithTwoSeats();
+        String user = "list-multi-seat-user";
+
+        mockMvc.perform(post("/v1/bookings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(multiSeatBookingJson(user, data.showId(),
+                                data.firstSeatId(), data.secondSeatId(), "PAYTM", "NONE", null)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/v1/bookings")
+                        .param("userReference", user)
+                        .param("eventFilter", "upcomingevents"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookings.length()").value(1))
+                .andExpect(jsonPath("$.bookings[0].seatLabel").value("A1, A2"))
+                .andExpect(jsonPath("$.bookings[0].tickets").doesNotExist());
+    }
+
+    @Test
     @DisplayName("GET /v1/bookings?eventFilter=upcomingevents returns future confirmed bookings")
     void upcomingEventsFilter() throws Exception {
         SeededData upcoming = seedShowAndSeat();

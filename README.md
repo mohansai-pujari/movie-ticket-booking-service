@@ -9,6 +9,10 @@ All project docs live in [`docs/`](./docs/) except this file.
 | Document | Purpose |
 |----------|---------|
 | [README.md](./README.md) | Setup, run, and project overview (you are here) |
+| [DEVELOPMENT-MANDATE.md](./docs/DEVELOPMENT-MANDATE.md) | **Mandate checklist** — README, Agents, Skills, raw files |
+| [AGENTS.md](./docs/AGENTS.md) | Cursor Agent instructions used during development |
+| [SKILLS.md](./docs/SKILLS.md) | Cursor Agent Skills used during development |
+| [DEVELOPMENT-RAW-FILES.md](./docs/DEVELOPMENT-RAW-FILES.md) | Inventory of all source artifacts |
 | [REQUIREMENTS.md](./docs/REQUIREMENTS.md) | Business requirements, API scope, NFRs |
 | [DESIGNDOCUMENTATION.md](./docs/DESIGNDOCUMENTATION.md) | Architecture, schema, patterns, booking workflow ([tradeoffs → TRADEOFFS.md](./docs/TRADEOFFS.md)) |
 | [API-DOCUMENTATIONS.md](./docs/API-DOCUMENTATIONS.md) | API contracts, payloads, status codes, edge cases, race conditions |
@@ -107,6 +111,7 @@ See [DESIGNDOCUMENTATION.md §3](./docs/DESIGNDOCUMENTATION.md#3-architecture-ov
 | `POST` | `/v1/theaters/.../seats/bulk` | Bulk seat creation (REGULAR/GOLD/PLATINUM) |
 | `GET` | `/v1/screens?city=` | List screens in city |
 | `POST` | `/v1/shows` | Create showtime |
+| `PUT` | `/v1/shows/{id}` | Update showtime (schedule conflict check) |
 | `GET` | `/v1/shows?city=&screenId=` | Search showtimes (filter by screen, theater, movie, date) |
 | `GET` | `/v1/shows/{id}` | Show details + `showDate`, `dayOfWeek`, price range |
 | `GET` | `/v1/shows/{id}/seats` | **Seat map — availability + pricing** |
@@ -116,7 +121,7 @@ See [DESIGNDOCUMENTATION.md §3](./docs/DESIGNDOCUMENTATION.md#3-architecture-ov
 | `POST` | `/v1/mock/admin-configs/seed` | Demo seed: theaters, movies, shows, coupons *(dev only)* |
 | `GET` | `/v1/mock/admin-configs/status` | Demo seed registry counts *(dev only)* |
 | `POST` | `/v1/mock/user-flows/seed` | Demo seed: sample bookings/cancels *(dev only)* |
-| `GET` | `/v1/bookings`, `/v1/bookings/{id}` | List / get booking |
+| `GET` | `/v1/bookings`, `/v1/bookings/{id}` | List (summary + all seat labels) / get booking (full detail + `tickets[]`) |
 | `GET` | `/v1/bookings/{id}/payment?type=CHARGE\|REFUND` | Payment records |
 | `GET` | `/v1/bookings/{id}/invoice` | Single invoice |
 | `GET` | `/v1/bookings/{id}/invoices` | All invoices (audit) |
@@ -173,7 +178,7 @@ Layer rules: [.cursor/rules/layer-architecture.mdc](./.cursor/rules/layer-archit
 
 Hibernate auto-creates/updates tables via `spring.jpa.hibernate.ddl-auto=update`.
 
-Phase 2–3 implemented with pricing pipeline, discount type strategies, multi-seat booking, separate CHARGE/REFUND payments, partial refunds, invoice audit, cancellation, user booking lists, discount catalog API, mock demo seed (in Swagger), show `showDate`/`dayOfWeek`, movie showtime discovery, and fail-safe centralized error handling. **129 tests** passing. See [DESIGNDOCUMENTATION.md §15](./docs/DESIGNDOCUMENTATION.md#15-implementation-phases).
+Phase 2–3 implemented with pricing pipeline, discount type strategies, multi-seat booking (`seatIds[]`, `tickets[]` on detail), separate CHARGE/REFUND payments, partial refunds, invoice audit, cancellation, user booking lists (comma-separated seat labels), discount catalog API, mock demo seed (in Swagger), show `showDate`/`dayOfWeek`, movie showtime discovery, fail-safe centralized error handling, and **screen schedule conflict validation** on show create/update. **135 tests** passing. See [DESIGNDOCUMENTATION.md §15](./docs/DESIGNDOCUMENTATION.md#15-implementation-phases).
 
 ## Configuration
 
@@ -190,6 +195,7 @@ Key settings in `application.properties` (override via environment):
 | `app.pricing.premium-seat-multiplier` | `1.5` | Gold/Platinum seat tier multiplier |
 | `app.pricing.weekend-surge-percent` | `50.0` | Weekend surge on GOLD/PLATINUM ticket price (Sat/Sun) |
 | `app.booking.cancel-min-hours-before-show` | `4` | Minimum hours before show start to allow cancellation |
+| `app.show.turnaround-buffer-minutes` | `10` | Gap after each show (runtime + buffer) before another show on same screen |
 | `app.mock.enabled` | `true` | Enable mock seed APIs (set `false` in production) |
 
 Weekend surge applies only when `theater.dynamicPricingEnabled = true`. Cancellation applies when theater `cancellation` is `AVAILABLE` and within the configured cutoff window. Refunds exclude convenience fee and its GST.
@@ -200,14 +206,14 @@ Weekend surge applies only when `theater.dynamicPricingEnabled = true`. Cancella
 mvn test
 ```
 
-Tests use H2 — no MySQL required. **129 tests** covering:
+Tests use H2 — no MySQL required. **135 tests** covering:
 
 | Suite | Coverage |
 |-------|----------|
 | `CatalogApiIntegrationTest` | Actuator health, movies, shows, seat map (city-scoped) |
 | `CatalogDiscoveryIntegrationTest` | City mandatory, schedule, showDate/dayOfWeek, movie showtimes, multi-movie same screen |
-| `AdminCatalogIntegrationTest` | Admin create: movie, show, discount |
-| `BookingHappyPathIntegrationTest` | All gateways, gold pricing, GET booking |
+| `AdminCatalogIntegrationTest` | Admin create: movie, show, discount; show schedule conflict + update |
+| `BookingHappyPathIntegrationTest` | All gateways, gold pricing, GET booking, multi-seat `tickets[]` |
 | `BookingValidationIntegrationTest` | Validation, 404, show started, wrong theater, double-book |
 | `BookingPaymentFailureIntegrationTest` | All 8 mock payment failure scenarios |
 | `BookingIdempotencyIntegrationTest` | Replay, mismatch, failed payment replay |
@@ -218,7 +224,7 @@ Tests use H2 — no MySQL required. **129 tests** covering:
 | `InvoiceIntegrationTest` | Payment and refund invoices |
 | `BookingCancellationIntegrationTest` | Cancel with partial refund, separate payment records, theater flag |
 | `RefundAmountCalculatorTest` | Refund excludes convenience fee |
-| `UserBookingsIntegrationTest` | Ongoing vs upcoming events filters |
+| `UserBookingsIntegrationTest` | Ongoing vs upcoming filters; multi-seat `seatLabel` |
 | `DiscountCodeServiceImplTest` | Unit tests for all discount type strategies |
 | `PricingServiceImplTest` | Tier multipliers, weekend surge, discount validation |
 | `MockPaymentScenarioResolverTest` | Unit tests for failure resolver |

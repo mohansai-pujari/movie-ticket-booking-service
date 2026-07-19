@@ -3,9 +3,9 @@ import com.movieticket.booking.commonutil.constant.EventFilterConstants;
 import com.movieticket.booking.bookings.dao.BookingDao;
 import com.movieticket.booking.bookings.dto.UserBookingSummaryResponse;
 import com.movieticket.booking.bookings.dto.UserBookingsResponse;
+import com.movieticket.booking.bookings.dto.BookingTicketResponse;
 import com.movieticket.booking.bookings.entity.Booking;
 import com.movieticket.booking.movies.entity.Movie;
-import com.movieticket.booking.seats.entity.Seat;
 import com.movieticket.booking.shows.entity.Show;
 import com.movieticket.booking.commonutil.exception.ValidationException;
 import com.movieticket.booking.bookings.service.UserBookingQueryService;
@@ -18,6 +18,8 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class UserBookingQueryServiceImpl implements UserBookingQueryService {
@@ -27,9 +29,11 @@ public class UserBookingQueryServiceImpl implements UserBookingQueryService {
     private static final String ONGOING_FILTER = "ongoing";
 
     private final BookingDao bookingDao;
+    private final BookingTicketMapper bookingTicketMapper;
 
-    public UserBookingQueryServiceImpl(BookingDao bookingDao) {
+    public UserBookingQueryServiceImpl(BookingDao bookingDao, BookingTicketMapper bookingTicketMapper) {
         this.bookingDao = bookingDao;
+        this.bookingTicketMapper = bookingTicketMapper;
     }
 
     @Override
@@ -58,7 +62,11 @@ public class UserBookingQueryServiceImpl implements UserBookingQueryService {
         UserBookingsResponse response = new UserBookingsResponse();
         response.setUserReference(userReference);
         response.setEventFilter(resolvedFilter);
-        response.setBookings(bookings.stream().map(this::toSummary).toList());
+        Map<Long, List<BookingTicketResponse>> ticketsByBookingId =
+                bookingTicketMapper.resolveTicketsByBookingId(bookings);
+        response.setBookings(bookings.stream()
+                .map(booking -> toSummary(booking, ticketsByBookingId.get(booking.getId())))
+                .toList());
         log.debug("User bookings listed eventFilter={} resultCount={}", resolvedFilter, bookings.size());
         return response;
     }
@@ -70,10 +78,9 @@ public class UserBookingQueryServiceImpl implements UserBookingQueryService {
         return !now.isBefore(show.getStartTime()) && now.isBefore(endTime);
     }
 
-    private UserBookingSummaryResponse toSummary(Booking booking) {
+    private UserBookingSummaryResponse toSummary(Booking booking, List<BookingTicketResponse> tickets) {
         Show show = booking.getShow();
         Movie movie = show.getMovie();
-        Seat seat = booking.getSeat();
 
         UserBookingSummaryResponse summary = new UserBookingSummaryResponse();
         summary.setBookingId(booking.getId());
@@ -82,7 +89,9 @@ public class UserBookingQueryServiceImpl implements UserBookingQueryService {
         summary.setTheaterName(show.getTheater().getName());
         summary.setShowStartTime(show.getStartTime());
         summary.setShowEndTime(ShowTimeUtil.showEndTime(show.getStartTime(), movie.getDurationMinutes()));
-        summary.setSeatLabel(seat.getRowLabel() + seat.getSeatNumber());
+        summary.setSeatLabel(tickets.stream()
+                .map(BookingTicketResponse::getSeatLabel)
+                .collect(Collectors.joining(", ")));
         summary.setPricingTier(booking.getPricingTier());
         summary.setTotalPrice(booking.getTotalPrice());
         return summary;

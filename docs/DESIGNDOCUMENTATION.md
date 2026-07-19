@@ -475,7 +475,9 @@ Implemented in `PricingServiceImpl` orchestrating `PricingPipeline` steps (`Tick
 
 - Weekend surge applies to **ticket price only**, not convenience fee or GST base (GST is computed on post-discount ticket).
 - Discount codes are validated in `DiscountCodeService` (active, not expired, eligibility by type).
-- Multi-seat bookings via `seatIds[]`; convenience fee and pricing scale per ticket.
+- Multi-seat bookings via `seatIds[]`; each seat priced individually by category; convenience fee and pricing scale per ticket.
+- Mixed-tier bookings (e.g. REGULAR + GOLD in one request): ticket subtotal is the **sum** of per-seat prices; persisted `pricing.tier` is the **dominant (highest) tier**; `minSeatPrice` / `maxSeatPrice` in API when tiers differ.
+- Multi-seat seat list resolved from `booking_seats` join table; API detail returns `tickets[]` with per-seat `seatCategory`.
 - Pricing snapshot is persisted on `bookings` and returned in API `pricing` object.
 - Idempotency replay includes `discountCode` in payload match validation.
 
@@ -507,6 +509,8 @@ Each invoice captures full billing snapshot: movie/theater/show/seat, pricing br
 |--------|----------|
 | *(default / omitted)* | **Ongoing** — `CONFIRMED` bookings where show has started but not ended (`startTime <= now < startTime + duration`) |
 | `upcomingevents` | **Upcoming** — `CONFIRMED` bookings where `show.startTime > now` |
+
+**Response shape (summary):** movie, theater, show times, comma-separated `seatLabel` (all seats), dominant `pricingTier`, `totalPrice`. Does **not** include `tickets[]` or payment — use `GET /v1/bookings/{id}` for full detail.
 
 ---
 
@@ -788,13 +792,16 @@ TX2: confirm seat + booking OR compensate
 | GET | `/v1/theaters/{id}/schedule?city=&date=` | Schedule grouped by screen |
 | POST | `/v1/theaters/{theaterId}/screens/{screenId}/seats/bulk` | Bulk-create seats (REGULAR/GOLD/PLATINUM) |
 | GET | `/v1/screens?city=` | Screens in city; optional `theaterId` |
-| POST | `/v1/shows` | Create showtime |
+| POST | `/v1/shows` | Create showtime (screen schedule conflict check) |
+| PUT | `/v1/shows/{id}` | Update showtime (same validation; excludes self) |
 | GET | `/v1/shows?city=&screenId=` | Search showtimes; optional `movieId`, `theaterId`, `date`, `genre`, `title`, `upcoming` |
 | GET | `/v1/shows/{id}` | Show details + `showDate`, `dayOfWeek`, price range |
 | GET | `/v1/shows/{id}/seats` | Seat map with availability + pricing |
 | POST | `/v1/discount-codes` | Create discount coupon |
 | GET | `/v1/discount-codes` | List coupons (`?active=`, `?code=`) |
 | GET | `/v1/discount-codes/catalog` | Coupon catalog with description, criteria, voucher metadata |
+
+**Show screen scheduling:** On create/update, `ShowScheduleValidator` ensures no overlap on the same screen. Blocked window = `[startTime, startTime + movie.durationMinutes + app.show.turnaround-buffer-minutes]`. Conflict → `409 SCREEN_SCHEDULE_CONFLICT`.
 
 ### 9.2 Booking, Payment & Invoices
 
@@ -835,21 +842,44 @@ Headers: `Idempotency-Key: uuid`
   "status": "CONFIRMED",
   "showId": 10,
   "seatId": 55,
-  "totalPrice": 255.47,
+  "seatIds": [55, 56],
+  "ticketCount": 2,
+  "totalPrice": 515.66,
+  "tickets": [
+    {
+      "seatId": 55,
+      "rowLabel": "A",
+      "seatNumber": 1,
+      "seatLabel": "A1",
+      "seatCategory": "REGULAR",
+      "basePrice": 200.00
+    },
+    {
+      "seatId": 56,
+      "rowLabel": "A",
+      "seatNumber": 2,
+      "seatLabel": "A2",
+      "seatCategory": "GOLD",
+      "basePrice": 300.00
+    }
+  ],
   "pricing": {
     "baseShowPrice": 200.00,
-    "tier": "REGULAR",
-    "tierMultiplier": 1.0,
+    "tier": "GOLD",
+    "tierMultiplier": 1.5,
+    "minSeatPrice": 200.00,
+    "maxSeatPrice": 300.00,
     "weekendSurgeApplied": false,
     "weekendSurgePercent": 0.00,
-    "ticketPriceBeforeDiscount": 200.00,
+    "ticketCount": 2,
+    "ticketPriceBeforeDiscount": 500.00,
     "discountCode": null,
     "discountAmount": 0.00,
-    "ticketPriceAfterDiscount": 200.00,
-    "convenienceFee": 16.50,
-    "gstOnTicket": 36.00,
-    "gstOnConvenienceFee": 2.97,
-    "totalPrice": 255.47
+    "ticketPriceAfterDiscount": 500.00,
+    "convenienceFee": 37.00,
+    "gstOnTicket": 90.00,
+    "gstOnConvenienceFee": 6.66,
+    "totalPrice": 515.66
   },
   "payment": {
     "gateway": "PAYTM",
@@ -875,6 +905,7 @@ BookingException (abstract)
 ├── InvalidPaymentGatewayException   → 400
 ├── ResourceNotFoundException        → 404
 ├── SeatUnavailableException         → 409
+├── ShowScheduleConflictException    → 409
 ├── ShowAlreadyStartedException      → 422
 ├── CancellationNotEnabledException  → 422
 ├── CancellationWindowClosedException → 422
@@ -952,7 +983,8 @@ All API failures flow through **`GlobalExceptionHandler`**. Controllers never bu
 | 9 | Cancel pending booking | Release hold immediately |
 | 10 | Invalid gateway name | `400 INVALID_PAYMENT_GATEWAY` |
 | 11 | Invalid/inactive/expired discount code | `400 INVALID_DISCOUNT_CODE` |
-| 12 | Idempotency key reused with different `discountCode` | `400 VALIDATION_ERROR` |
+| 13 | Overlapping show on same screen | `409 SCREEN_SCHEDULE_CONFLICT` on POST/PUT `/v1/shows` |
+| 14 | Update show into another show's blocked window | `409 SCREEN_SCHEDULE_CONFLICT` |
 
 ### 11.2 Payment Mock
 
@@ -1032,8 +1064,9 @@ Brief index:
 | **P7** | Cancel booking, partial refund, invoices + audit list, user booking lists, STRIPE | ✅ Done |
 | **P7b** | Admin create APIs; city-scoped discovery; seat categories | ✅ Done |
 | **P8** | Discount strategy + factory; pricing pipeline; discount catalog API | ✅ Done |
-| **P9** | Mock demo seed; show `showDate`/`dayOfWeek`; movie showtimes; API deduplication | ✅ Done (129 tests) |
+| **P9** | Mock demo seed; show `showDate`/`dayOfWeek`; movie showtimes; API deduplication | ✅ Done |
 | **P10** | Mock APIs in Swagger; fail-safe centralized error handling | ✅ Done |
+| **P11** | Show screen schedule validation; `PUT /v1/shows/{id}` | ✅ Done (135 tests) |
 | **P10** | Dedicated payment GET polish, JWT auth | 🔲 Planned |
 
 ---
@@ -1054,13 +1087,14 @@ Verify implementation against [REQUIREMENTS.md](./REQUIREMENTS.md) and [README.m
 
 - [x] REST API for movies, shows, seats, bookings
 - [x] City-scoped catalog browse (mandatory `city` on list/search APIs)
-- [x] Admin create APIs: movies, theaters (with city), shows, discount codes
+- [x] Admin create/update APIs: movies, theaters (with city), shows (schedule validation), discount codes
 - [x] Discovery: theater schedule, movie showtimes (`todayShows`/`upcomingShows`), canonical show search with `showDate`/`dayOfWeek`
 - [x] Pricing: pipeline + tiers, 50% weekend surge on premium seats, discount strategies (6 types), convenience fee, GST
 - [x] Discount catalog API for user-facing coupon browse
 - [x] Mock demo seed (multi-movie same screen/day, Sat/Sun slots for surge testing)
 - [x] Fail-safe error handling — all failures return consistent `ErrorResponse` via `GlobalExceptionHandler`
 - [x] Mock seed APIs documented in Swagger (tag `6. Mock (dev only)`)
+- [x] Show screen schedule conflict validation (`ShowScheduleValidator`, `app.show.turnaround-buffer-minutes`)
 - [x] API deduplication: removed custom health module; Actuator only; canonical `GET /v1/shows` for screen showtimes
 - [x] Payment and refund invoices; audit list via `GET /v1/bookings/{id}/invoices`
 - [x] Theater-level cancellation (`AVAILABLE` / `NOT_AVAILABLE`) with configurable cutoff window

@@ -15,6 +15,7 @@ public class BookingResponse {
     private Long showId;
     private Long seatId;
     private List<Long> seatIds;
+    private List<BookingTicketResponse> tickets;
     private Integer ticketCount;
     private BigDecimal totalPrice;
     private PriceBreakdown pricing;
@@ -58,6 +59,14 @@ public class BookingResponse {
 
     public void setSeatIds(List<Long> seatIds) {
         this.seatIds = seatIds;
+    }
+
+    public List<BookingTicketResponse> getTickets() {
+        return tickets;
+    }
+
+    public void setTickets(List<BookingTicketResponse> tickets) {
+        this.tickets = tickets;
     }
 
     public Integer getTicketCount() {

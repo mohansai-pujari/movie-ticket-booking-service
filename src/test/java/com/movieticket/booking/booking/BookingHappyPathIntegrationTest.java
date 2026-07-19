@@ -74,6 +74,34 @@ class BookingHappyPathIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("GET /v1/bookings/{id} returns all tickets for multi-seat booking")
+    void getBookingByIdReturnsAllTickets() throws Exception {
+        TwoSeatData data = seedShowWithTwoSeats();
+
+        MvcResult created = mockMvc.perform(post("/v1/bookings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(multiSeatBookingJson("user-multi-get", data.showId(),
+                                data.firstSeatId(), data.secondSeatId(), "PAYTM", "NONE", null)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tickets.length()").value(2))
+                .andExpect(jsonPath("$.seatIds.length()").value(2))
+                .andReturn();
+
+        Number bookingId = JsonPath.read(created.getResponse().getContentAsString(), "$.bookingId");
+
+        mockMvc.perform(get("/v1/bookings/{id}", bookingId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingId").value(bookingId))
+                .andExpect(jsonPath("$.ticketCount").value(2))
+                .andExpect(jsonPath("$.tickets.length()").value(2))
+                .andExpect(jsonPath("$.seatIds.length()").value(2))
+                .andExpect(jsonPath("$.tickets[0].seatId").exists())
+                .andExpect(jsonPath("$.tickets[0].seatLabel").exists())
+                .andExpect(jsonPath("$.tickets[1].seatId").exists())
+                .andExpect(jsonPath("$.tickets[1].seatLabel").exists());
+    }
+
+    @Test
     @DisplayName("GET /v1/bookings/{id} returns booking with payment info")
     void getBookingById() throws Exception {
         SeededData data = seedShowAndSeat();

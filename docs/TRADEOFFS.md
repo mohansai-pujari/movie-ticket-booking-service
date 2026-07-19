@@ -211,6 +211,15 @@ Use `GET /v1/movies/{id}?city=` **`upcomingShows`** or `ShowService.searchShowsF
 | ✅ | `GET /v1/discount-codes` (raw admin) + `GET /v1/discount-codes/catalog` (enriched UX) | Admin CRUD vs user-facing labels, criteria, benefit summary |
 | ❌ | Single endpoint | Simpler surface; leaks admin fields or loses display metadata |
 
+### 6.6 Show screen schedule (no overlap)
+
+| | Choice | Tradeoff |
+|---|--------|----------|
+| ✅ | Block screen for `runtime + turnaround buffer` (`ShowScheduleValidator`) | Prevents double-booking a physical screen; configurable via `app.show.turnaround-buffer-minutes` |
+| ❌ | Allow any start time; rely on ops | Simpler API; real theaters need cleaning/turnover time between shows |
+
+Create and update (`PUT /v1/shows/{id}`) both validate; update excludes the show being edited. Conflict → `409 SCREEN_SCHEDULE_CONFLICT`.
+
 ---
 
 ## 7. Mock demo seeding
@@ -303,11 +312,11 @@ Deleted: `HealthController`, `HealthService`, `HealthResponse`, `HealthConstants
 | ✅ | `@SpringBootTest` with H2 in CI | No Docker required for `mvn test`; fast feedback |
 | ❌ | Testcontainers MySQL only | Perfect dialect parity; slower CI |
 
-### 10.2 Integration-heavy suite (~129 tests)
+### 10.2 Integration-heavy suite (~135 tests)
 
 | | Choice | Tradeoff |
 |---|--------|----------|
-| ✅ | MockMvc tests for booking, pricing, catalog, concurrency, **error handling** | High confidence in HTTP contracts and fail-safe error shape |
+| ✅ | MockMvc tests for booking, pricing, catalog, concurrency, error handling, **show schedule conflicts** | High confidence in HTTP contracts and fail-safe error shape |
 | ❌ | Mostly unit tests | Faster; misses wiring and transaction boundaries |
 
 ---
@@ -335,6 +344,7 @@ Deleted: `HealthController`, `HealthService`, `HealthResponse`, `HealthConstants
 | Pricing | Pipeline + surge policy | More classes |
 | Discounts | Strategy per type | More classes |
 | Catalog | City-scoped + canonical `/v1/shows` | Clients must pass `city` |
+| Show scheduling | Runtime + buffer overlap check | Admin must space showtimes |
 | Health | Actuator `/actuator/health` only (no custom health API) |
 | Errors | Central `GlobalExceptionHandler`, consistent `ErrorResponse` |
 | Auth | None in v1 | Not production-ready |

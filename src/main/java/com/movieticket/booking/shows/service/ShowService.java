@@ -11,6 +11,8 @@ public interface ShowService {
 
     ShowResponse createShow(ShowCreateRequest request);
 
+    ShowResponse updateShow(Long id, ShowCreateRequest request);
+
     List<ShowResponse> searchShows(ShowSearchCriteria criteria);
 
     List<ShowResponse> searchShowsFrom(ShowSearchCriteria criteria, LocalDate fromDate);

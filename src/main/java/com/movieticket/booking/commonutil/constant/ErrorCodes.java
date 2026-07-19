@@ -7,6 +7,7 @@ public final class ErrorCodes {
     public static final String PAYMENT_FAILED = "PAYMENT_FAILED";
     public static final String PAYMENT_GATEWAY_ERROR = "PAYMENT_GATEWAY_ERROR";
     public static final String SHOW_ALREADY_STARTED = "SHOW_ALREADY_STARTED";
+    public static final String SCREEN_SCHEDULE_CONFLICT = "SCREEN_SCHEDULE_CONFLICT";
     public static final String INVALID_SEAT_FOR_SHOW = "INVALID_SEAT_FOR_SHOW";
     public static final String INVALID_PAYMENT_GATEWAY = "INVALID_PAYMENT_GATEWAY";
     public static final String INVALID_DISCOUNT_CODE = "INVALID_DISCOUNT_CODE";

@@ -37,23 +37,24 @@ Swagger UI groups endpoints in recommended call order (`1. Movies` → `6. Mock 
 | 8 | `GET` | `/v1/theaters/{id}/schedule?city=&date=` | **Screens grouped with showtimes** (`date` defaults to today) |
 | 9 | `POST` | `/v1/theaters/.../seats/bulk` | Bulk-create seats for a screen |
 | 10 | `GET` | `/v1/screens?city=` | **List screens in city** (city required); use with `theaterId` filter |
-| 11 | `POST` | `/v1/shows` | Create showtime |
-| 12 | `GET` | `/v1/shows?city=&screenId=` | **Search showtimes** — filter by screen, theater, movie, date |
-| 13 | `GET` | `/v1/shows/{id}` | Show details + `showDate`, `dayOfWeek`, price range |
-| 14 | `GET` | `/v1/shows/{id}/seats` | Seat map — availability + per-seat pricing |
-| 15 | `POST` | `/v1/discount-codes` | Create discount coupon |
-| 16 | `GET` | `/v1/discount-codes` | List coupons (`?active=`, `?code=`) |
-| 17 | `GET` | `/v1/discount-codes/catalog` | Browse coupon catalog with description, criteria, voucher type |
-| 18 | `POST` | `/v1/bookings` | Create booking (workflow) |
-| 19 | `GET` | `/v1/bookings` | List user bookings |
-| 20 | `GET` | `/v1/bookings/{id}` | Get booking + payment summary |
-| 23 | `GET` | `/v1/bookings/{id}/payment` | Payment record (`?type=CHARGE` or `REFUND`) |
-| 24 | `GET` | `/v1/bookings/{id}/invoice` | Single invoice |
-| 25 | `GET` | `/v1/bookings/{id}/invoices` | All invoices for audit |
-| 26 | `DELETE` | `/v1/bookings/{id}` | Cancel booking + partial refund |
-| 27 | `POST` | `/v1/mock/admin-configs/seed` | Demo seed catalog *(dev; `app.mock.enabled=true`)* |
-| 28 | `GET` | `/v1/mock/admin-configs/status` | Demo seed registry counts |
-| 29 | `POST` | `/v1/mock/user-flows/seed` | Demo seed bookings/cancellations |
+| 11 | `POST` | `/v1/shows` | Create showtime (screen schedule conflict check) |
+| 12 | `PUT` | `/v1/shows/{id}` | Update showtime (same schedule validation) |
+| 13 | `GET` | `/v1/shows?city=&screenId=` | **Search showtimes** — filter by screen, theater, movie, date |
+| 14 | `GET` | `/v1/shows/{id}` | Show details + `showDate`, `dayOfWeek`, price range |
+| 15 | `GET` | `/v1/shows/{id}/seats` | Seat map — availability + per-seat pricing |
+| 16 | `POST` | `/v1/discount-codes` | Create discount coupon |
+| 17 | `GET` | `/v1/discount-codes` | List coupons (`?active=`, `?code=`) |
+| 18 | `GET` | `/v1/discount-codes/catalog` | Browse coupon catalog with description, criteria, voucher type |
+| 19 | `POST` | `/v1/bookings` | Create booking (workflow) |
+| 20 | `GET` | `/v1/bookings` | List user bookings |
+| 21 | `GET` | `/v1/bookings/{id}` | Get booking + payment summary |
+| 22 | `GET` | `/v1/bookings/{id}/payment` | Payment record (`?type=CHARGE` or `REFUND`) |
+| 23 | `GET` | `/v1/bookings/{id}/invoice` | Single invoice |
+| 24 | `GET` | `/v1/bookings/{id}/invoices` | All invoices for audit |
+| 25 | `DELETE` | `/v1/bookings/{id}` | Cancel booking + partial refund |
+| 26 | `POST` | `/v1/mock/admin-configs/seed` | Demo seed catalog *(dev; `app.mock.enabled=true`)* |
+| 27 | `GET` | `/v1/mock/admin-configs/status` | Demo seed registry counts |
+| 28 | `POST` | `/v1/mock/user-flows/seed` | Demo seed bookings/cancellations |
 | — | `GET` | `/actuator/health` | Ops health (Actuator, DB) — **not** `/v1/`; **not** in Swagger |
 
 **Payment gateways:** `RAZORPAY`, `PAYTM`, `BHIM`, `STRIPE` (all mock in v1).
@@ -125,6 +126,7 @@ All failures — business rules, bad input, wrong HTTP method, unknown routes, D
 | `INVALID_PAYMENT_GATEWAY` | 400 | Unsupported payment gateway |
 | `RESOURCE_NOT_FOUND` | 404 | Movie, show, seat, booking, or **unknown API path** not found |
 | `SEAT_UNAVAILABLE` | 409 | Seat is HELD or BOOKED (concurrent booking) |
+| `SCREEN_SCHEDULE_CONFLICT` | 409 | Screen blocked window overlaps another show on same screen |
 | `SHOW_ALREADY_STARTED` | 422 | Show start time is in the past or now |
 | `PAYMENT_FAILED` | 402 | Mock payment declined or failed |
 | `PAYMENT_GATEWAY_ERROR` | 502 | Mock gateway unavailable |
@@ -614,9 +616,28 @@ curl "http://localhost:8080/v1/movies/1?city=Mumbai&screenId=3&date=2026-07-26"
 
 ## Shows
 
+### Screen schedule rule (create & update)
+
+Each show blocks its screen for:
+
+**`[startTime, startTime + movie.durationMinutes + turnaroundBuffer]`**
+
+| Setting | Property | Default |
+|---------|----------|---------|
+| Turnaround buffer (minutes) | `app.show.turnaround-buffer-minutes` | `10` |
+
+- Applies to **`POST /v1/shows`** and **`PUT /v1/shows/{id}`**
+- Overlap with any other show on the **same screen** → **`409 SCREEN_SCHEDULE_CONFLICT`**
+- On update, the current show is excluded from the conflict check
+- Next show may start exactly when the previous blocked window ends (e.g. 120 min movie + 10 min buffer → 130 min block)
+
+**Example** (120 min movie, 10 min buffer): show at **10:00** blocks until **12:10**; a show at **12:09** is rejected; **12:10** is allowed.
+
+---
+
 ### POST /v1/shows
 
-Schedules a showtime. Requires an existing **movie**, **theater**, and **screen** (screen must belong to the theater). **`id` is auto-generated**.
+Schedules a showtime. Requires an existing **movie**, **theater**, and **screen** (screen must belong to the theater). Validates **screen schedule availability** before insert. **`id` is auto-generated**.
 
 **Request body**
 
@@ -647,10 +668,43 @@ Same shape as [GET /v1/shows/{id}](#get-v1showsid) response.
 | Case | Status | Error code |
 |------|--------|------------|
 | Valid show created | 201 | — |
+| Screen schedule conflict | 409 | `SCREEN_SCHEDULE_CONFLICT` |
 | Movie/theater not found | 404 | `RESOURCE_NOT_FOUND` |
 | Screen not in theater | 400 | `VALIDATION_ERROR` |
 | `startTime` in past | 400 | `VALIDATION_ERROR` |
 | No seats and no `price` | 400 | `VALIDATION_ERROR` |
+
+---
+
+### PUT /v1/shows/{id}
+
+Updates an existing showtime (movie, theater, screen, start time, price). Same validation as create, including **screen schedule conflict check** (the show being updated is excluded).
+
+**Path params**
+
+| Param | Type | Description |
+|-------|------|-------------|
+| `id` | long | Show id |
+
+**Request body** — same as [POST /v1/shows](#post-v1shows).
+
+**Success — `200 OK`** — same shape as GET show response.
+
+**Handled cases**
+
+| Case | Status | Error code |
+|------|--------|------------|
+| Updated | 200 | — |
+| Show not found | 404 | `RESOURCE_NOT_FOUND` |
+| Screen schedule conflict | 409 | `SCREEN_SCHEDULE_CONFLICT` |
+| Same validation failures as POST | 400 / 404 | respective codes |
+
+**Example**
+
+```bash
+curl -X PUT http://localhost:8080/v1/shows/5 -H "Content-Type: application/json" \
+  -d '{"movieId":1,"theaterId":1,"screenId":1,"startTime":"2026-08-01T20:00:00"}'
+```
 
 ---
 
@@ -1061,26 +1115,42 @@ Theater-level flag `dynamicPricingEnabled` (database column on `theaters`) gates
 
 **Success response — `201 Created`**
 
+Single-seat example:
+
 ```json
 {
   "bookingId": 10,
   "status": "CONFIRMED",
   "showId": 1,
   "seatId": 1,
+  "seatIds": [1],
+  "ticketCount": 1,
   "totalPrice": 257.83,
+  "tickets": [
+    {
+      "seatId": 1,
+      "rowLabel": "A",
+      "seatNumber": 1,
+      "seatLabel": "A1",
+      "seatCategory": "REGULAR",
+      "basePrice": 200.00
+    }
+  ],
   "pricing": {
     "baseShowPrice": 200.00,
     "tier": "REGULAR",
     "tierMultiplier": 1.0,
     "weekendSurgeApplied": false,
     "weekendSurgePercent": 0.00,
+    "ticketCount": 1,
     "ticketPriceBeforeDiscount": 200.00,
     "discountCode": "SAVE10",
     "discountAmount": 20.00,
     "ticketPriceAfterDiscount": 180.00,
     "convenienceFee": 18.50,
     "gstOnTicket": 32.40,
-    "gstOnConvenienceFee": 2.97
+    "gstOnConvenienceFee": 2.97,
+    "totalPrice": 257.83
   },
   "payment": {
     "gateway": "PAYTM",
@@ -1092,29 +1162,86 @@ Theater-level flag `dynamicPricingEnabled` (database column on `theaters`) gates
 }
 ```
 
+Multi-seat (mixed tiers) example — `seatIds: [1, 2]` with REGULAR + GOLD:
+
+```json
+{
+  "bookingId": 11,
+  "status": "CONFIRMED",
+  "showId": 1,
+  "seatId": 1,
+  "seatIds": [1, 2],
+  "ticketCount": 2,
+  "totalPrice": 633.66,
+  "tickets": [
+    {
+      "seatId": 1,
+      "rowLabel": "A",
+      "seatNumber": 1,
+      "seatLabel": "A1",
+      "seatCategory": "REGULAR",
+      "basePrice": 200.00
+    },
+    {
+      "seatId": 2,
+      "rowLabel": "A",
+      "seatNumber": 2,
+      "seatLabel": "A2",
+      "seatCategory": "GOLD",
+      "basePrice": 300.00
+    }
+  ],
+  "pricing": {
+    "baseShowPrice": 200.00,
+    "tier": "GOLD",
+    "tierMultiplier": 1.5,
+    "minSeatPrice": 200.00,
+    "maxSeatPrice": 300.00,
+    "ticketCount": 2,
+    "ticketPriceBeforeDiscount": 500.00,
+    "convenienceFee": 37.00,
+    "gstOnTicket": 90.00,
+    "gstOnConvenienceFee": 6.66,
+    "totalPrice": 633.66
+  },
+  "payment": { "gateway": "PAYTM", "status": "SUCCESS", "gatewayTxnId": "MOCK-PAYTM-xyz" }
+}
+```
+
 | Field | Type | Description |
 |-------|------|-------------|
 | `bookingId` | long | Created booking id |
 | `status` | string | Final booking status (`CONFIRMED` on success) |
 | `showId` | long | Booked show |
-| `seatId` | long | Booked seat |
+| `seatId` | long | Primary seat (first in `seatIds`; legacy single-seat field) |
+| `seatIds` | long[] | All booked seat ids (from `booking_seats`) |
+| `ticketCount` | integer | Number of seats/tickets in booking |
+| `tickets` | array | Per-seat ticket details (see below) |
 | `totalPrice` | decimal | Grand total including ticket, convenience fee, and GST |
 | `pricing` | object | Price breakdown (tier, fees, GST, discount) |
-| `pricing.baseShowPrice` | decimal | Show base price before multipliers |
-| `pricing.tier` | string | `REGULAR`, `GOLD`, or `PLATINUM` (from seat category) |
-| `pricing.tierMultiplier` | decimal | Applied tier multiplier (e.g. `1.0`, `1.5`) |
-| `pricing.weekendSurgeApplied` | boolean | Whether weekend dynamic surge was applied |
+| `pricing.baseShowPrice` | decimal | Lowest seat base price in the booking |
+| `pricing.tier` | string | **Dominant** tier — highest among booked seats (`REGULAR` < `GOLD` < `PLATINUM`) |
+| `pricing.tierMultiplier` | decimal | Multiplier for dominant tier (e.g. `1.0`, `1.5`) |
+| `pricing.minSeatPrice` | decimal | Min seat base price (mixed-tier bookings) |
+| `pricing.maxSeatPrice` | decimal | Max seat base price (mixed-tier bookings) |
+| `pricing.weekendSurgeApplied` | boolean | Whether weekend dynamic surge was applied to any eligible seat |
 | `pricing.weekendSurgePercent` | decimal | Surge percent applied (`0` when not applicable) |
-| `pricing.ticketPriceBeforeDiscount` | decimal | Ticket after tier + weekend, before discount |
+| `pricing.ticketPriceBeforeDiscount` | decimal | Sum of per-seat ticket prices (after tier + weekend), before discount |
 | `pricing.discountCode` | string | Applied code (null if none) |
 | `pricing.discountType` | string | Discount type enum (null if no code) |
 | `pricing.discountAmount` | decimal | Discount subtracted from ticket/bill |
 | `pricing.ticketCount` | integer | Number of seats/tickets in booking |
 | `pricing.ticketPriceAfterDiscount` | decimal | Ticket price after discount, before fees/tax |
-| `pricing.convenienceFee` | decimal | Platform convenience fee per ticket |
+| `pricing.convenienceFee` | decimal | Total convenience fee (`per-ticket fee × ticketCount`) |
 | `pricing.gstOnTicket` | decimal | GST on discounted ticket price |
 | `pricing.gstOnConvenienceFee` | decimal | GST on convenience fee |
 | `pricing.totalPrice` | decimal | Same as top-level `totalPrice` (breakdown sum) |
+| `tickets[].seatId` | long | Seat id |
+| `tickets[].rowLabel` | string | Row label (e.g. `A`) |
+| `tickets[].seatNumber` | integer | Seat number within row |
+| `tickets[].seatLabel` | string | Combined label (e.g. `A1`) |
+| `tickets[].seatCategory` | string | `REGULAR`, `GOLD`, or `PLATINUM` |
+| `tickets[].basePrice` | decimal | Seat base price before multipliers/surge |
 | `payment.gateway` | string | Payment gateway used |
 | `payment.status` | string | `SUCCESS` or `FAILED` |
 | `payment.gatewayTxnId` | string | Mock transaction id (null on failure) |
@@ -1206,7 +1333,7 @@ Response (`402 Payment Required`):
 
 ### GET /v1/bookings/{id}
 
-Returns booking details including payment status.
+Returns booking details including payment status and **all tickets** for multi-seat bookings.
 
 **Path params**
 
@@ -1216,7 +1343,7 @@ Returns booking details including payment status.
 
 **Success response — `200 OK`**
 
-Same shape as [POST /v1/bookings](#post-v1bookings) success response.
+Same shape as [POST /v1/bookings](#post-v1bookings) success response (includes `tickets[]`, `seatIds[]`, and full `pricing` breakdown).
 
 **Handled cases**
 
@@ -1322,7 +1449,7 @@ curl "http://localhost:8080/v1/bookings/10/payment?type=REFUND"
 
 ### GET /v1/bookings
 
-Lists confirmed bookings for a user, filtered by event timing.
+Lists confirmed bookings for a user, filtered by event timing. Returns a **summary** per booking (not full `tickets` or payment detail — use `GET /v1/bookings/{id}` for that).
 
 **Query params**
 
@@ -1336,22 +1463,37 @@ Lists confirmed bookings for a user, filtered by event timing.
 ```json
 {
   "userReference": "user-42",
-  "eventFilter": "ongoing",
+  "eventFilter": "upcomingevents",
   "bookings": [
     {
       "bookingId": 10,
       "status": "CONFIRMED",
       "movieTitle": "Test Movie",
       "theaterName": "PVR Phoenix",
-      "showStartTime": "2026-07-19T14:00:00",
-      "showEndTime": "2026-07-19T16:00:00",
-      "seatLabel": "A1",
-      "pricingTier": "REGULAR",
-      "totalPrice": 257.83
+      "showStartTime": "2026-07-22T18:00:00",
+      "showEndTime": "2026-07-22T20:00:00",
+      "seatLabel": "A1, A2",
+      "pricingTier": "GOLD",
+      "totalPrice": 633.66
     }
   ]
 }
 ```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `userReference` | string | Echo of query param |
+| `eventFilter` | string | `ongoing` or `upcomingevents` |
+| `bookings` | array | Matching confirmed bookings (empty if none) |
+| `bookings[].bookingId` | long | Booking id |
+| `bookings[].status` | string | Always `CONFIRMED` for this endpoint |
+| `bookings[].movieTitle` | string | Movie title |
+| `bookings[].theaterName` | string | Theater name |
+| `bookings[].showStartTime` | datetime | Show start (ISO local) |
+| `bookings[].showEndTime` | datetime | Show end (start + movie duration) |
+| `bookings[].seatLabel` | string | All seat labels, comma-separated (e.g. `A1, A2`) |
+| `bookings[].pricingTier` | string | Dominant tier (highest among booked seats) |
+| `bookings[].totalPrice` | decimal | Grand total paid |
 
 **Examples**
 
@@ -1671,6 +1813,8 @@ Spring Actuator health endpoint including database connectivity. **Not a busines
 
 | Date | Change |
 |------|--------|
+| 2026-07-20 | **Multi-seat booking responses** — `GET/POST /v1/bookings` detail includes `tickets[]`, `seatIds[]`, `ticketCount`; list view uses comma-separated `seatLabel` for all seats; mixed-tier bookings use dominant `pricing.tier` + `minSeatPrice`/`maxSeatPrice` |
+| 2026-07-20 | **Show schedule validation** — `POST`/`PUT /v1/shows` check screen blocked window (runtime + `app.show.turnaround-buffer-minutes`); `409 SCREEN_SCHEDULE_CONFLICT`; `PUT /v1/shows/{id}` update |
 | 2026-07-19 | **Fail-safe error handling** — `GlobalExceptionHandler` covers all failure paths; `METHOD_NOT_ALLOWED`, `UNSUPPORTED_MEDIA_TYPE`; validation `details`; generic 5xx messages |
 | 2026-07-19 | **Mock APIs in Swagger** — tag `6. Mock (dev only)`; admin seed, status, user-flow seed documented |
 | 2026-07-19 | **Health module removed** — no `/v1/health`, no `health/` Java package; ops use `/actuator/health` only |

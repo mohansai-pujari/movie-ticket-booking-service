@@ -139,7 +139,7 @@ discount_codes                  │
 | | |
 |---|---|
 | **Entity** | `BookingSeat` |
-| **Function** | Join table for multi-seat bookings |
+| **Function** | Join table for multi-seat bookings; source of truth for all seats in API `tickets[]` / list `seatLabel` |
 | **PK** | `id` |
 | **FK** | `booking_id` → `bookings.id`, `seat_id` → `seats.id` |
 | **Unique** | `(booking_id, seat_id)` |
@@ -223,6 +223,7 @@ discount_codes                  │
 
 | Date | Change |
 |------|--------|
+| 2026-07-20 | Doc sync — show schedule validation is application-layer; no schema change |
 | 2026-07-19 | Doc sync — no schema change; error handling and Swagger are application-layer only |
 | 2026-07-19 | **`city`** on theaters; recommended index on `theaters.city`; show search indexes `(theater_id, start_time)`, `(movie_id, start_time)` |
 | 2026-07-19 | Seat categories **REGULAR**, **GOLD**, **PLATINUM** |
