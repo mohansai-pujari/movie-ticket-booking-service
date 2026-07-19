@@ -1,0 +1,232 @@
+{
+  "theaters": [
+    {
+      "key": "mumbai-pvr-phoenix",
+      "name": "PVR Phoenix Mall",
+      "address": "Lower Parel, Mumbai",
+      "city": "Mumbai",
+      "locationTier": "MAJOR",
+      "theaterType": "MULTIPLEX",
+      "screenCount": 8,
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true,
+      "largePremiumScreen": true,
+      "smallPremiumScreen": true
+    },
+    {
+      "key": "mumbai-inox-rcity",
+      "name": "INOX R City Mall",
+      "address": "Ghatkopar, Mumbai",
+      "city": "Mumbai",
+      "locationTier": "MAJOR",
+      "theaterType": "MULTIPLEX",
+      "screenCount": 6,
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true,
+      "largePremiumScreen": true,
+      "smallPremiumScreen": false
+    },
+    {
+      "key": "mumbai-cinepolis-andheri",
+      "name": "Cinepolis Andheri West",
+      "address": "Andheri West, Mumbai",
+      "city": "Mumbai",
+      "locationTier": "MAJOR",
+      "theaterType": "MULTIPLEX",
+      "screenCount": 7,
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true,
+      "largePremiumScreen": true,
+      "smallPremiumScreen": true
+    },
+    {
+      "key": "mumbai-carnival-imax",
+      "name": "Carnival IMAX Wadala",
+      "address": "Wadala, Mumbai",
+      "city": "Mumbai",
+      "locationTier": "MAJOR",
+      "theaterType": "MULTIPLEX",
+      "screenCount": 5,
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true,
+      "largePremiumScreen": true,
+      "smallPremiumScreen": false
+    },
+    {
+      "key": "mumbai-regal-cinema",
+      "name": "Regal Cinema Colaba",
+      "address": "Colaba, Mumbai",
+      "city": "Mumbai",
+      "locationTier": "MAJOR",
+      "theaterType": "SINGLE_SCREEN",
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true
+    },
+    {
+      "key": "mumbai-eros-cinema",
+      "name": "Eros Cinema Churchgate",
+      "address": "Churchgate, Mumbai",
+      "city": "Mumbai",
+      "locationTier": "MAJOR",
+      "theaterType": "SINGLE_SCREEN",
+      "cancellationEnabled": false,
+      "dynamicPricingEnabled": false
+    },
+    {
+      "key": "delhi-pvr-select",
+      "name": "PVR Select City Walk",
+      "address": "Saket, Delhi",
+      "city": "Delhi",
+      "locationTier": "MAJOR",
+      "theaterType": "MULTIPLEX",
+      "screenCount": 9,
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true,
+      "largePremiumScreen": true,
+      "smallPremiumScreen": true
+    },
+    {
+      "key": "delhi-inox-nehru",
+      "name": "INOX Nehru Place",
+      "address": "Nehru Place, Delhi",
+      "city": "Delhi",
+      "locationTier": "MAJOR",
+      "theaterType": "MULTIPLEX",
+      "screenCount": 6,
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true,
+      "largePremiumScreen": true,
+      "smallPremiumScreen": false
+    },
+    {
+      "key": "delhi-wave-cinemas",
+      "name": "Wave Cinemas Rajouri",
+      "address": "Rajouri Garden, Delhi",
+      "city": "Delhi",
+      "locationTier": "MAJOR",
+      "theaterType": "MULTIPLEX",
+      "screenCount": 5,
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true,
+      "largePremiumScreen": true,
+      "smallPremiumScreen": true
+    },
+    {
+      "key": "delhi-pvr-promenade",
+      "name": "PVR Promenade Vasant Kunj",
+      "address": "Vasant Kunj, Delhi",
+      "city": "Delhi",
+      "locationTier": "MAJOR",
+      "theaterType": "MULTIPLEX",
+      "screenCount": 8,
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true,
+      "largePremiumScreen": true,
+      "smallPremiumScreen": false
+    },
+    {
+      "key": "delhi-delite-cinema",
+      "name": "Delite Cinema Daryaganj",
+      "address": "Daryaganj, Delhi",
+      "city": "Delhi",
+      "locationTier": "MAJOR",
+      "theaterType": "SINGLE_SCREEN",
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true
+    },
+    {
+      "key": "delhi-plaza-cinema",
+      "name": "Plaza Cinema CP",
+      "address": "Connaught Place, Delhi",
+      "city": "Delhi",
+      "locationTier": "MAJOR",
+      "theaterType": "SINGLE_SCREEN",
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": false
+    },
+    {
+      "key": "bangalore-pvr-orion",
+      "name": "PVR Orion Mall",
+      "address": "Malleshwaram, Bangalore",
+      "city": "Bangalore",
+      "locationTier": "NORMAL",
+      "theaterType": "MULTIPLEX",
+      "screenCount": 6,
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true
+    },
+    {
+      "key": "bangalore-inox-garuda",
+      "name": "INOX Garuda Mall",
+      "address": "Magrath Road, Bangalore",
+      "city": "Bangalore",
+      "locationTier": "NORMAL",
+      "theaterType": "MULTIPLEX",
+      "screenCount": 5,
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true
+    },
+    {
+      "key": "bangalore-rex-theatre",
+      "name": "Rex Theatre",
+      "address": "Brigade Road, Bangalore",
+      "city": "Bangalore",
+      "locationTier": "NORMAL",
+      "theaterType": "SINGLE_SCREEN",
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true
+    },
+    {
+      "key": "bangalore-sagar-theatre",
+      "name": "Sagar Theatre",
+      "address": "Jayanagar, Bangalore",
+      "city": "Bangalore",
+      "locationTier": "NORMAL",
+      "theaterType": "SINGLE_SCREEN",
+      "cancellationEnabled": false,
+      "dynamicPricingEnabled": false
+    },
+    {
+      "key": "pune-inox-bund",
+      "name": "INOX Bund Garden",
+      "address": "Bund Garden Road, Pune",
+      "city": "Pune",
+      "locationTier": "NORMAL",
+      "theaterType": "MULTIPLEX",
+      "screenCount": 5,
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true
+    },
+    {
+      "key": "pune-pvr-phoenix",
+      "name": "PVR Phoenix Mark City",
+      "address": "Viman Nagar, Pune",
+      "city": "Pune",
+      "locationTier": "NORMAL",
+      "theaterType": "MULTIPLEX",
+      "screenCount": 6,
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true
+    },
+    {
+      "key": "pune-city-pride",
+      "name": "City Pride Kothrud",
+      "address": "Kothrud, Pune",
+      "city": "Pune",
+      "locationTier": "NORMAL",
+      "theaterType": "SINGLE_SCREEN",
+      "cancellationEnabled": true,
+      "dynamicPricingEnabled": true
+    },
+    {
+      "key": "pune-alka-talkies",
+      "name": "Alka Talkies",
+      "address": "Sadashiv Peth, Pune",
+      "city": "Pune",
+      "locationTier": "NORMAL",
+      "theaterType": "SINGLE_SCREEN",
+      "cancellationEnabled": false,
+      "dynamicPricingEnabled": false
+    }
+  ]
+}

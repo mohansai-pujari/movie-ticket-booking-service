@@ -1,0 +1,38 @@
+---
+description: Project index — monolith mandate, docs-first, rule references
+alwaysApply: true
+---
+
+# Movie Ticket Booking — Core Rules
+
+## Architecture
+
+- **Monolithic only** — one app (`MovieTicketBookingApplication`). No microservices unless explicitly requested.
+- MySQL database: `ticketbooking`
+- Read [REQUIREMENTS.md](../docs/REQUIREMENTS.md) then [DESIGNDOCUMENTATION.md](../docs/DESIGNDOCUMENTATION.md) before implementing features.
+
+## Rule index
+
+| Rule file | Covers |
+|-----------|--------|
+| [layer-architecture.mdc](./layer-architecture.mdc) | Controller → service → dao layering, packages, no hardcoding |
+| [design-patterns-solid.mdc](./design-patterns-solid.mdc) | SOLID principles, design patterns — when to use what |
+| [logging-standards.mdc](./logging-standards.mdc) | SLF4J only, no prints, no data leakage |
+| [java-spring-conventions.mdc](./java-spring-conventions.mdc) | Spring annotations, minimal boilerplate, concurrency, tests |
+| [error-handling.mdc](./error-handling.mdc) | Custom exceptions, error codes, human-readable `ErrorResponse` for all failures |
+| [documentation-standards.mdc](./documentation-standards.mdc) | Markdown naming, cross-links, API doc sync |
+
+## Docs
+
+- Markdown: `README.md` at repo root; `docs/REQUIREMENTS.md`, `docs/DESIGNDOCUMENTATION.md`, `docs/API-DOCUMENTATIONS.md`, `docs/API-FLOWS.md`, `docs/ENTITIES.md` (UPPERCASE only)
+- **Protected:** do not edit `docs/REQUIREMENTS.md` or `docs/DESIGNDOCUMENTATION.md` unless the user explicitly asks
+- **API changes:** update `docs/API-DOCUMENTATIONS.md` (payloads, status codes, edge cases, race conditions) and `README.md` when relevant — see [documentation-standards.mdc](./documentation-standards.mdc)
+- Verify changes against [DESIGNDOCUMENTATION.md §17](../docs/DESIGNDOCUMENTATION.md#17-appendix--requirements-coverage-checklist)
+
+## Scope
+
+- Minimal diffs; no unrelated refactors
+- Use Spring Boot annotations and idioms — keep logic minimal, avoid boilerplate (see [java-spring-conventions.mdc](./java-spring-conventions.mdc))
+- **All API errors:** custom `BookingException` subclasses, `ErrorCodes` constants, human-readable `ErrorResponse` — see [error-handling.mdc](./error-handling.mdc)
+- Secrets via env vars / `env.example` only
+- Out of scope unless requested: real payment gateways, microservices, full auth

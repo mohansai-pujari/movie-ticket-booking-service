@@ -1,0 +1,108 @@
+{
+  "discountCodes": [
+    {
+      "code": "PCT10A",
+      "discountType": "PERCENT_ON_TICKET",
+      "discountPercent": 10,
+      "description": "Save 10% on any movie ticket booking.",
+      "criteria": "Valid on all shows; discount applies to ticket subtotal only (convenience fee excluded).",
+      "active": true
+    },
+    {
+      "code": "PCT15B",
+      "discountType": "PERCENT_ON_TICKET",
+      "discountPercent": 15,
+      "description": "Premium 15% off for weekend planners.",
+      "criteria": "Apply on any booking with no minimum ticket count.",
+      "active": true
+    },
+    {
+      "code": "FLAT500A",
+      "discountType": "FLAT_MIN_TICKETS",
+      "flatAmount": 500,
+      "minTickets": 2,
+      "description": "Flat ₹500 off when you book as a pair.",
+      "criteria": "Minimum 2 tickets required; flat discount capped at ticket subtotal.",
+      "active": true
+    },
+    {
+      "code": "FLAT300B",
+      "discountType": "FLAT_MIN_TICKETS",
+      "flatAmount": 300,
+      "minTickets": 3,
+      "description": "Group of three? Take ₹300 off tickets.",
+      "criteria": "Book 3 or more tickets to unlock this voucher.",
+      "active": true
+    },
+    {
+      "code": "BILL100A",
+      "discountType": "FLAT_ON_TOTAL_BILL",
+      "flatAmount": 100,
+      "minBillAmount": 400,
+      "description": "₹100 off when ticket spend crosses ₹400.",
+      "criteria": "Ticket subtotal (before fees) must be at least ₹400.",
+      "active": true
+    },
+    {
+      "code": "BILL200B",
+      "discountType": "FLAT_ON_TOTAL_BILL",
+      "flatAmount": 200,
+      "minBillAmount": 800,
+      "description": "Big night out — ₹200 off on ₹800+ ticket spend.",
+      "criteria": "Ticket subtotal must reach ₹800; does not reduce convenience fee.",
+      "active": true
+    },
+    {
+      "code": "PAIR10A",
+      "discountType": "PERCENT_MIN_TICKETS",
+      "discountPercent": 10,
+      "minTickets": 2,
+      "description": "Date night deal — 10% off for 2+ tickets.",
+      "criteria": "At least 2 tickets; percent applied to combined ticket subtotal.",
+      "active": true
+    },
+    {
+      "code": "TRIO15B",
+      "discountType": "PERCENT_MIN_TICKETS",
+      "discountPercent": 15,
+      "minTickets": 3,
+      "description": "Squad goals — 15% off when booking 3 tickets.",
+      "criteria": "Minimum 3 tickets on a single booking.",
+      "active": true
+    },
+    {
+      "code": "BILLPCT10A",
+      "discountType": "PERCENT_ON_TOTAL_BILL",
+      "discountPercent": 10,
+      "minBillAmount": 500,
+      "description": "10% off when you spend ₹500+ on tickets.",
+      "criteria": "Ticket subtotal threshold ₹500; percent off ticket portion only.",
+      "active": true
+    },
+    {
+      "code": "BILLPCT15B",
+      "discountType": "PERCENT_ON_TOTAL_BILL",
+      "discountPercent": 15,
+      "minBillAmount": 1000,
+      "description": "Premium spenders get 15% off ticket subtotal.",
+      "criteria": "Requires ₹1000+ ticket subtotal before fees and GST.",
+      "active": true
+    },
+    {
+      "code": "FREE1A",
+      "discountType": "FREE_TICKETS",
+      "freeTicketCount": 1,
+      "description": "Buy tickets and get 1 seat free (cheapest seat waived).",
+      "criteria": "Minimum ticket count equals free count; cheapest seat prices waived.",
+      "active": true
+    },
+    {
+      "code": "FREE2B",
+      "discountType": "FREE_TICKETS",
+      "freeTicketCount": 2,
+      "description": "Family pack — 2 cheapest tickets free on eligible bookings.",
+      "criteria": "Book at least 2 tickets; two lowest-priced seats are free.",
+      "active": true
+    }
+  ]
+}

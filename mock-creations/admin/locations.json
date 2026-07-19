@@ -1,0 +1,24 @@
+{
+  "locations": [
+    {
+      "city": "Mumbai",
+      "tier": "MAJOR",
+      "description": "Premium multiplex hub with IMAX and large-format screens"
+    },
+    {
+      "city": "Delhi",
+      "tier": "MAJOR",
+      "description": "National capital with flagship premium multiplexes"
+    },
+    {
+      "city": "Bangalore",
+      "tier": "NORMAL",
+      "description": "Standard multiplex and single-screen mix"
+    },
+    {
+      "city": "Pune",
+      "tier": "NORMAL",
+      "description": "Regional theaters with standard seating only"
+    }
+  ]
+}

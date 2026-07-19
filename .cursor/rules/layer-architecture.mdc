@@ -1,0 +1,60 @@
+---
+description: Strict class layering — controller, service, dao, dto, enums, constants
+alwaysApply: true
+---
+
+# Layer Architecture
+
+**Flow:** `Controller → Service (interface) → ServiceImpl → Dao → Entity`
+
+Never skip layers. Never reverse dependencies.
+
+## Packages
+
+```
+com.movieticket.booking
+├── controller/     # REST only — delegate, no logic
+├── handler/        # @RestControllerAdvice, optional workflow handlers
+├── service/        # Interfaces (contracts)
+│   └── impl/       # All business logic
+├── dao/            # DB access (*Dao naming)
+├── entity/         # JPA entities
+├── dto/request/ & dto/response/
+├── enums/          # All fixed value sets
+├── constant/       # Static constants
+├── config/         # @ConfigurationProperties
+├── exception/      # Domain exceptions
+└── application/    # Booking workflow runner, facades
+```
+
+## Layer duties
+
+| Layer | Does | Does NOT |
+|-------|------|----------|
+| **Controller** | HTTP map, `@Valid`, call service interface, return dto | Business logic, dao, entities |
+| **Service interface** | Define contract | Contain implementation |
+| **Service impl** | Business rules, workflow coordination, entity↔dto mapping | HTTP types, direct SQL |
+| **Dao** | Queries, pessimistic locks, persistence | Return dtos, business logic |
+| **Dto** | API payloads | JPA annotations |
+| **Handler** | Map domain exceptions → `ErrorResponse` with code + human-readable message | Business logic, dao calls, try/catch in controllers |
+
+- Controllers inject **interfaces only** — never `*Impl`
+- `@Transactional` on service impl for business boundaries; dao stays persistence-only
+
+## No hardcoding
+
+| Value | Location |
+|-------|----------|
+| Error codes, headers, paths | `constant/` (`ErrorCodes` for all API error codes) |
+| TTL, retries, env-specific | `config/` + properties |
+| Status values | `enums/` |
+
+Secrets → env vars only, never `constant/`.
+
+## Dependency matrix
+
+| Layer | May use | Forbidden |
+|-------|---------|-----------|
+| Controller | service interface, dto | dao, entity, impl |
+| Service impl | dao, dto, enums, constant, exception (throw domain exceptions) | controller, manual error responses |
+| Dao | entity, enums | service, controller, dto |

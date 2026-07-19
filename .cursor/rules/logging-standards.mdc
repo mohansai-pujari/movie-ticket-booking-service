@@ -1,0 +1,44 @@
+---
+description: Strict logging — SLF4J only, no prints, no data leakage
+alwaysApply: true
+---
+
+# Logging Standards
+
+## Prohibited
+
+- `System.out`, `System.err`, `printStackTrace()`, or any print-style output
+- Logging payloads, PII, tokens, payment details unless user **explicitly** requests it
+
+## Setup
+
+SLF4J only — `@Slf4j` or `LoggerFactory.getLogger`.
+
+## Levels (use only these)
+
+| Level | Use for |
+|-------|---------|
+| `debug` | High-risk boundaries: workflow steps, seat lock, payment, compensation |
+| `info` | Business milestones: booking confirmed, workflow completed |
+| `warn` | Expected failures: seat unavailable, validation, hold expired |
+| `error` | Unrecoverable failures + exceptions (no `fatal` in SLF4J) |
+
+## Error logs
+
+Human-readable message + safe ids + full exception:
+
+```java
+log.error("Failed to lock seat showId={} seatId={} workflowId={} correlationId={}: {}",
+    showId, seatId, workflowId, correlationId, ex.getMessage(), ex);
+```
+
+Safe ids: `correlationId`, `workflowId`, `bookingId`, `showId`, `seatId`, step name, gateway, failure code.
+
+Stack traces in **logs only** — never in HTTP responses.
+
+## Rules
+
+- Parameterized `{}` placeholders — no string concatenation
+- Log once at the layer that owns the failure — no duplicate logs across layers
+- No logs inside tight loops
+- One debug line per boundary — not per field

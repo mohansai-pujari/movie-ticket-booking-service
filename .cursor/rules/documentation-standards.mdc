@@ -1,0 +1,83 @@
+---
+description: Markdown naming, cross-linking, and API documentation sync standards
+globs: "**/*.md"
+alwaysApply: false
+---
+
+# Documentation Rules
+
+## Naming
+
+UPPERCASE only: `README.md` (repo root), `docs/REQUIREMENTS.md`, `docs/DESIGNDOCUMENTATION.md`, `docs/API-DOCUMENTATIONS.md`, `docs/API-FLOWS.md`, `docs/ENTITIES.md`
+
+## Cross-links
+
+Each doc needs a **Documentation** table at the top linking all four files. Use anchor links for sections:
+
+`[§8 — Concurrency](../docs/DESIGNDOCUMENTATION.md#8-concurrency--race-conditions)`
+
+## Ownership
+
+| File | Content | Modify when |
+|------|---------|-------------|
+| `README.md` | Setup, run, Docker, structure, doc index | Setup/config/structure changes; new doc links; significant feature milestones |
+| `docs/REQUIREMENTS.md` | Business reqs, API list, NFRs | **Only when explicitly requested by the user** |
+| `docs/DESIGNDOCUMENTATION.md` | Architecture, schema, patterns, tradeoffs | **Only when explicitly requested by the user** |
+| `docs/API-DOCUMENTATIONS.md` | API contracts, payloads, params, headers, responses, status codes, edge cases, race conditions | New/changed APIs or modified request/response/behavior |
+| `docs/API-FLOWS.md` | Client journeys, call order | New browse/book flows or API sequencing changes |
+| `docs/ENTITIES.md` | Entity catalog, PK/FK, indexes | Schema/entity changes |
+
+## Protected documents
+
+**Never modify `docs/REQUIREMENTS.md` or `docs/DESIGNDOCUMENTATION.md` unless the user explicitly asks.**
+
+Do not auto-sync these files on code changes. Reference them for context; update `docs/API-DOCUMENTATIONS.md` and `README.md` instead.
+
+## Sync on code changes
+
+### docs/API-DOCUMENTATIONS.md (required)
+
+Update when any of the following change:
+
+- New API endpoint added or endpoint removed
+- Request/response payload shape or field semantics changed
+- Query/path params or headers added, removed, or changed
+- Status codes or error codes changed for an endpoint
+- New or renamed `ErrorCodes` constant or exception → HTTP mapping (see [error-handling.mdc](./error-handling.mdc))
+- Business behavior visible to API consumers changed (e.g. idempotency, seat locking, workflow compensation)
+- Edge-case handling added or changed for an endpoint
+
+**Do not update** for changes that do not affect API consumers:
+
+- Internal refactors (rename service class, move method)
+- Logging, comments, or formatting-only changes
+- Test-only changes
+- Internal transaction boundaries with same external behavior
+- Dependency version bumps with no API impact
+
+When updating, also add a row to the **Changelog** section at the bottom of `docs/API-DOCUMENTATIONS.md`.
+
+### README.md (required when relevant)
+
+Update when:
+
+- New documentation file added
+- Setup/run instructions change
+- New env vars or Docker config
+- Project structure changes
+- Major API milestone worth mentioning in overview (link to `docs/API-DOCUMENTATIONS.md` for details)
+
+### env.example
+
+Update when new environment variables are introduced.
+
+## API documentation content checklist
+
+For each endpoint in `docs/API-DOCUMENTATIONS.md`, include:
+
+1. Description
+2. Headers, path params, query params
+3. Request/response payload examples
+4. Status codes and error codes
+5. Handled cases and edge cases
+6. Race-condition handling (if applicable)

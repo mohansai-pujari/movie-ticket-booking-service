@@ -1,0 +1,141 @@
+---
+description: Custom exceptions, error codes, and human-readable API error responses
+alwaysApply: true
+---
+
+# Error Handling
+
+All API failures must use **custom domain exceptions** and return a **consistent, human-readable** error body. Never rely on Spring default error pages or broad Java exceptions for business failures.
+
+Related: [layer-architecture.mdc](./layer-architecture.mdc) · [java-spring-conventions.mdc](./java-spring-conventions.mdc) · [logging-standards.mdc](./logging-standards.mdc)
+
+## Mandatory response shape
+
+Every error response uses `ErrorResponse` (`dto/response/ErrorResponse.java`):
+
+```json
+{
+  "timestamp": "2026-07-18T12:30:00Z",
+  "status": 404,
+  "error": "RESOURCE_NOT_FOUND",
+  "message": "Show not found with id=42",
+  "path": "/api/shows/42",
+  "correlationId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+}
+```
+
+| Field | Rule |
+|-------|------|
+| `timestamp` | ISO-8601 instant — always set |
+| `status` | HTTP status code — always set |
+| `error` | Machine-readable code from `constant/ErrorCodes` — **never omit** |
+| `message` | Human-readable description for API consumers — **never omit** |
+| `path` | Request URI |
+| `correlationId` | From `X-Correlation-Id` header or generated — always set |
+
+Success responses use typed DTOs (`BookingResponse`, `MovieResponse`, etc.) with clear field names. Error and success responses must both be predictable and documented in [API-DOCUMENTATIONS.md](../docs/API-DOCUMENTATIONS.md).
+
+## Custom exceptions only — no broad types
+
+### Do
+
+- Extend `BookingException` (base in `exception/`) for every domain/business failure
+- One exception class per distinct failure type (e.g. `SeatUnavailableException`, `PaymentFailedException`)
+- Pass a constant from `ErrorCodes` in the exception constructor
+- Throw from **service impl** or **application** layers — never from controllers
+
+### Do NOT
+
+| Forbidden | Use instead |
+|-----------|-------------|
+| `throw new Exception(...)` | Specific `BookingException` subclass |
+| `throw new RuntimeException(...)` | Specific `BookingException` subclass |
+| `throw new IllegalArgumentException(...)` for business rules | `ValidationException`, `InvalidSeatForShowException`, etc. |
+| `throw new IllegalStateException(...)` for domain state | Domain-specific exception with proper code |
+| try/catch in controllers | Let `GlobalExceptionHandler` handle all exceptions |
+| Return error bodies manually from controllers | Throw domain exception; handler builds `ErrorResponse` |
+| Leak stack traces, SQL, or internal class names in `message` | Generic user-safe text; log details server-side only |
+
+Existing exception hierarchy (extend when adding new cases):
+
+```
+BookingException (abstract)
+├── ValidationException
+├── ResourceNotFoundException
+├── SeatUnavailableException
+├── InvalidSeatForShowException
+├── ShowAlreadyStartedException
+├── InvalidPaymentGatewayException
+├── PaymentFailedException
+├── PaymentGatewayException
+└── BookingWorkflowException
+```
+
+## Error codes
+
+- All codes live in `constant/ErrorCodes` — **SCREAMING_SNAKE_CASE**, stable, documented
+- Each exception maps to exactly one `ErrorCodes` constant
+- Never hardcode error code strings outside `ErrorCodes` and exception constructors
+- When adding a new code: add constant → add/extend exception → map HTTP status in `GlobalExceptionHandler` → update [API-DOCUMENTATIONS.md](../docs/API-DOCUMENTATIONS.md)
+
+Current codes: `VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`, `SEAT_UNAVAILABLE`, `PAYMENT_FAILED`, `PAYMENT_GATEWAY_ERROR`, `SHOW_ALREADY_STARTED`, `INVALID_SEAT_FOR_SHOW`, `INVALID_PAYMENT_GATEWAY`, `BOOKING_WORKFLOW_ERROR`, `DUPLICATE_REQUEST`, `INTERNAL_ERROR`
+
+## Central handler
+
+All exception → HTTP mapping lives in `handler/GlobalExceptionHandler` (`@RestControllerAdvice`):
+
+| Source | HTTP | `error` code |
+|--------|------|--------------|
+| `MethodArgumentNotValidException` | 400 | `VALIDATION_ERROR` |
+| `ValidationException`, `INVALID_SEAT_FOR_SHOW`, `INVALID_PAYMENT_GATEWAY` | 400 | respective code |
+| `ResourceNotFoundException` | 404 | `RESOURCE_NOT_FOUND` |
+| `PaymentFailedException` | 402 | `PAYMENT_FAILED` |
+| `SeatUnavailableException` | 409 | `SEAT_UNAVAILABLE` |
+| `ShowAlreadyStartedException` | 422 | `SHOW_ALREADY_STARTED` |
+| `PaymentGatewayException` | 502 | `PAYMENT_GATEWAY_ERROR` |
+| `BOOKING_WORKFLOW_ERROR` | 500 | `BOOKING_WORKFLOW_ERROR` |
+| `DUPLICATE_REQUEST` / data conflict | 409 | `DUPLICATE_REQUEST` |
+| Unhandled `Exception` | 500 | `INTERNAL_ERROR` (generic message only) |
+
+Do not add `@ExceptionHandler` methods in controllers. Do not duplicate mapping logic elsewhere.
+
+## Human-readable messages
+
+Messages in `ErrorResponse.message` must be:
+
+- **Clear** — state what went wrong in plain language
+- **Specific enough** — include relevant ids/context (e.g. `Show not found with id=42`)
+- **Safe** — no passwords, tokens, PII, card numbers, stack traces, or SQL
+- **Actionable when possible** — e.g. `Seat is not available for showId=1 seatId=3`
+
+```java
+// ✅ Good
+throw new ResourceNotFoundException("Booking not found with id=" + id);
+throw new SeatUnavailableException("Seat is not available for showId=" + showId + " seatId=" + seatId);
+
+// ❌ Bad
+throw new ResourceNotFoundException("Error");           // not descriptive
+throw new RuntimeException("NullPointer in line 42");   // leaks internals
+return ResponseEntity.badRequest().body("bad request"); // bypasses ErrorResponse
+```
+
+Bean Validation (`@Valid`) failures are normalized by the handler to `"fieldName defaultMessage"` format with code `VALIDATION_ERROR`.
+
+## Logging vs response
+
+| Log (server-side) | Return (client) |
+|-------------------|-----------------|
+| Full exception + stack for 5xx | Generic safe message for 5xx |
+| Error code + message for 4xx | Same human-readable message |
+| `correlationId`, path | `correlationId`, path |
+
+Follow [logging-standards.mdc](./logging-standards.mdc) — never log secrets or PII.
+
+## Checklist — new failure case
+
+1. Add code to `constant/ErrorCodes` (if new)
+2. Create or reuse exception in `exception/` extending `BookingException`
+3. Throw from service/application layer with human-readable message
+4. Map to HTTP status in `GlobalExceptionHandler.resolveStatus()` (if not covered by existing mapping)
+5. Update [API-DOCUMENTATIONS.md](../docs/API-DOCUMENTATIONS.md) error codes / endpoint status table
+6. Add or extend integration test asserting status, `error` code, and `message`

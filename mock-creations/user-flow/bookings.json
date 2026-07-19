@@ -1,0 +1,139 @@
+{
+  "scenarios": [
+    {
+      "userReference": "demo-alice-mumbai",
+      "theaterKey": "mumbai-pvr-phoenix",
+      "seatType": "REGULAR",
+      "paymentGateway": "PAYTM",
+      "discountCode": "PCT10A",
+      "cancel": false
+    },
+    {
+      "userReference": "demo-bob-delhi",
+      "theaterKey": "delhi-pvr-select",
+      "seatType": "GOLD",
+      "paymentGateway": "RAZORPAY",
+      "discountCode": null,
+      "cancel": false
+    },
+    {
+      "userReference": "demo-carol-mumbai",
+      "theaterKey": "mumbai-cinepolis-andheri",
+      "seatType": "PLATINUM",
+      "paymentGateway": "STRIPE",
+      "discountCode": "BILL100A",
+      "cancel": true
+    },
+    {
+      "userReference": "demo-dave-delhi",
+      "theaterKey": "delhi-inox-nehru",
+      "seatType": "REGULAR",
+      "paymentGateway": "BHIM",
+      "discountCode": "PAIR10A",
+      "seatCount": 2,
+      "cancel": false
+    },
+    {
+      "userReference": "demo-eve-bangalore",
+      "theaterKey": "bangalore-pvr-orion",
+      "seatType": "GOLD",
+      "paymentGateway": "PAYTM",
+      "discountCode": null,
+      "cancel": false
+    },
+    {
+      "userReference": "demo-frank-pune",
+      "theaterKey": "pune-pvr-phoenix",
+      "seatType": "REGULAR",
+      "paymentGateway": "RAZORPAY",
+      "discountCode": "PCT15B",
+      "cancel": true
+    },
+    {
+      "userReference": "demo-grace-mumbai",
+      "theaterKey": "mumbai-regal-cinema",
+      "seatType": "GOLD",
+      "paymentGateway": "PAYTM",
+      "discountCode": null,
+      "cancel": true
+    },
+    {
+      "userReference": "demo-henry-delhi",
+      "theaterKey": "delhi-delite-cinema",
+      "seatType": "REGULAR",
+      "paymentGateway": "STRIPE",
+      "discountCode": "FLAT500A",
+      "seatCount": 2,
+      "cancel": false
+    },
+    {
+      "userReference": "demo-iris-bangalore",
+      "theaterKey": "bangalore-rex-theatre",
+      "seatType": "REGULAR",
+      "paymentGateway": "BHIM",
+      "discountCode": null,
+      "cancel": true
+    },
+    {
+      "userReference": "demo-jack-pune",
+      "theaterKey": "pune-city-pride",
+      "seatType": "GOLD",
+      "paymentGateway": "PAYTM",
+      "discountCode": "BILLPCT10A",
+      "cancel": false
+    },
+    {
+      "userReference": "demo-kate-mumbai",
+      "theaterKey": "mumbai-inox-rcity",
+      "seatType": "PLATINUM",
+      "paymentGateway": "RAZORPAY",
+      "discountCode": "FREE2B",
+      "seatCount": 3,
+      "cancel": false
+    },
+    {
+      "userReference": "demo-leo-delhi",
+      "theaterKey": "delhi-pvr-promenade",
+      "seatType": "GOLD",
+      "paymentGateway": "PAYTM",
+      "discountCode": "TRIO15B",
+      "seatCount": 3,
+      "cancel": true
+    },
+    {
+      "userReference": "demo-mia-bangalore",
+      "theaterKey": "bangalore-inox-garuda",
+      "seatType": "REGULAR",
+      "paymentGateway": "STRIPE",
+      "discountCode": "BILL200B",
+      "seatCount": 2,
+      "cancel": false
+    },
+    {
+      "userReference": "demo-nick-pune",
+      "theaterKey": "pune-inox-bund",
+      "seatType": "GOLD",
+      "paymentGateway": "RAZORPAY",
+      "discountCode": "FLAT300B",
+      "seatCount": 3,
+      "cancel": false
+    },
+    {
+      "userReference": "demo-olivia-mumbai",
+      "theaterKey": "mumbai-carnival-imax",
+      "seatType": "PLATINUM",
+      "paymentGateway": "BHIM",
+      "discountCode": "BILLPCT15B",
+      "cancel": false
+    },
+    {
+      "userReference": "demo-paul-delhi",
+      "theaterKey": "delhi-wave-cinemas",
+      "seatType": "REGULAR",
+      "paymentGateway": "PAYTM",
+      "discountCode": "FREE1A",
+      "seatCount": 2,
+      "cancel": false
+    }
+  ]
+}

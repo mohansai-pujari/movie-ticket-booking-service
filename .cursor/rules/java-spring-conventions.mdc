@@ -1,0 +1,107 @@
+---
+description: Spring/Java conventions — concurrency, errors, payments, tests
+globs: "**/*.java"
+alwaysApply: false
+---
+
+# Java / Spring Conventions
+
+Related rules: [layer-architecture.mdc](./layer-architecture.mdc) · [design-patterns-solid.mdc](./design-patterns-solid.mdc) · [logging-standards.mdc](./logging-standards.mdc)
+
+## Spring Boot fundamentals — minimal boilerplate
+
+Prefer **framework features over custom code**. Keep logic thin; let Spring handle wiring, validation, and persistence.
+
+### Use Spring annotations (standard stack)
+
+| Concern | Use | Avoid |
+|---------|-----|-------|
+| REST APIs | `@RestController`, `@RequestMapping`, `@GetMapping` / `@PostMapping` | Manual servlet code |
+| Services | `@Service` + constructor injection | Field injection, `new` for beans |
+| Persistence | Spring Data `*Dao extends JpaRepository` | Manual JDBC, `@EntityManager` in service |
+| Config | `@Configuration`, `@ConfigurationProperties` | Scattered `@Value` fields |
+| Validation | `@Valid`, `@NotNull`, `@NotBlank` on DTOs | Manual null/blank checks in controllers |
+| Transactions | `@Transactional` on service impl | Manual commit/rollback |
+| Exceptions | `@RestControllerAdvice`, `@ExceptionHandler` | try/catch in every controller |
+| Logging | SLF4J (`LoggerFactory` / `@Slf4j` if Lombok added) | Custom log wrappers |
+
+### Reduce boilerplate
+
+- **Constructor injection only** — dependencies `final`, one constructor; no setters for wiring
+- **Records** for immutable DTOs and value objects where no JPA entity is needed
+- **Derived queries** on daos (`findByMovie_Id`, `findByIdempotencyKey`) before custom `@Query`
+- **Constants/config** for magic values — never inline strings or numbers in business logic
+- **Delegate to the layer that owns the work** — controller calls service interface; service calls dao
+- **One responsibility per method** — extract only when clarity improves, not prematurely
+
+### Keep logic minimal
+
+```java
+// ✅ Thin controller — framework validates, service decides
+@PostMapping
+public ResponseEntity<Void> create(@Valid @RequestBody BookingRequest req,
+                                   @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String key) {
+    bookingService.createBooking(req, key);
+    return ResponseEntity.accepted().build();
+}
+
+// ❌ Bloated controller — validation + logic + persistence
+@PostMapping
+public ResponseEntity<?> create(@RequestBody BookingRequest req) {
+    if (req.getShowId() == null) { ... }
+    ShowSeat seat = entityManager.find(...);
+    ...
+}
+```
+
+- Do not reimplement what Spring Boot already provides (validation, JSON, transaction management, health checks)
+- Do not add abstractions, wrappers, or helpers for one-off use — inline until a pattern repeats
+- Prefer readable, direct code over clever indirection
+
+## Concurrency
+
+- Pessimistic write lock on `show_seats` — [DESIGNDOCUMENTATION.md §8](../docs/DESIGNDOCUMENTATION.md#8-concurrency--race-conditions)
+- Conditional update must affect exactly 1 row or throw `SeatUnavailableException`
+- `Idempotency-Key` header on `POST /api/bookings`
+- Payment calls **outside** long DB transactions
+
+## Error handling
+
+**Full rules:** [error-handling.mdc](./error-handling.mdc) — always apply.
+
+Summary:
+
+- **Custom exceptions only** — extend `BookingException`; never throw `Exception`, `RuntimeException`, or `IllegalArgumentException` for business/domain failures
+- **Error codes** — all in `constant/ErrorCodes`; every error response includes `error` (code) + `message` (human-readable)
+- **Central handler** — `handler/GlobalExceptionHandler` maps all exceptions to `ErrorResponse`; no try/catch in controllers
+- **No leakage** — stack traces and internals logged server-side only; client gets safe, descriptive messages
+
+| Exception | HTTP | Code |
+|-----------|------|------|
+| `ValidationException` / Bean Validation | 400 | `VALIDATION_ERROR` |
+| `ResourceNotFoundException` | 404 | `RESOURCE_NOT_FOUND` |
+| `PaymentFailedException` | 402 | `PAYMENT_FAILED` |
+| `SeatUnavailableException` | 409 | `SEAT_UNAVAILABLE` |
+| `ShowAlreadyStartedException` | 422 | `SHOW_ALREADY_STARTED` |
+| `PaymentGatewayException` | 502 | `PAYMENT_GATEWAY_ERROR` |
+| `BookingWorkflowException` / unexpected | 500 | `BOOKING_WORKFLOW_ERROR` / `INTERNAL_ERROR` |
+
+New failure cases → new exception + `ErrorCodes` entry + handler mapping + [API-DOCUMENTATIONS.md](../docs/API-DOCUMENTATIONS.md) update.
+
+## Payments
+
+Mock only — see [design-patterns-solid.mdc](./design-patterns-solid.mdc). Gateways: `RAZORPAY`, `PAYTM`, `BHIM`. Disable `simulateFailure` in production profile.
+
+## Testing
+
+- Unit test workflow steps and payment strategies in isolation
+- Integration tests: double-booking race, payment failure compensation, idempotency
+- H2 in tests — no MySQL required
+
+## Code quality
+
+- Java 17 · Spring Boot 3.3 · constructor injection · Spring annotations over custom plumbing
+- `BigDecimal` for money — never `double`
+- `@Valid` on request dtos — Bean Validation, not manual checks
+- Swagger `@Tag` / `@Operation` on new endpoints
+- Minimal boilerplate — see **Spring Boot fundamentals** above

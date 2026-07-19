@@ -1,0 +1,64 @@
+---
+description: SOLID principles and design patterns — when to use what
+globs: "**/*.java"
+alwaysApply: false
+---
+
+# SOLID & Design Patterns
+
+Full design reference: [DESIGNDOCUMENTATION.md §7](../docs/DESIGNDOCUMENTATION.md#7-design-patterns). Apply patterns **only where they solve a real problem** — no pattern for pattern's sake.
+
+## SOLID — when to apply
+
+| Principle | Rule | Example in this project |
+|-----------|------|-------------------------|
+| **S** — Single Responsibility | One class, one reason to change | `LockSeatStep` only locks; `PaymentService` only pays |
+| **O** — Open/Closed | Extend via new classes, not editing existing | Add `BhimMockGateway` without changing factory logic |
+| **L** — Liskov Substitution | Subtypes must honour interface contract | Any `PaymentGatewayStrategy` works wherever gateway is expected |
+| **I** — Interface Segregation | Small focused interfaces | `BookingService` ≠ `PaymentService`; don't merge unrelated contracts |
+| **D** — Dependency Inversion | Depend on abstractions | Controller → `BookingService` interface, not `BookingServiceImpl` |
+
+**When NOT to abstract:** single implementation with no variation planned — a plain service class is fine until a second variant appears.
+
+## Pattern guide — when to use what
+
+| Pattern | Use when | Use in this project | Skip when |
+|---------|----------|---------------------|-----------|
+| **Strategy** | Multiple interchangeable algorithms | Payment gateways (Razorpay/Paytm/BHIM) | Only one gateway ever |
+| **Factory** | Create strategy/object by type/key | `PaymentGatewayFactory` | Direct `new` is fine for simple singletons |
+| **Template Method** | Shared flow, varying steps | `AbstractMockPaymentGateway.process()` | Flow differs entirely per class |
+| **Command** | Encapsulate an action + undo | Workflow steps with compensation | Single-line operations |
+| **Workflow orchestrator** | Multi-step process with rollback | Booking: lock → pay → confirm | Single DB write operations |
+| **Facade** | Simplify complex subsystem for caller | `BookingFacade` for controller | Service already simple enough |
+| **State** | Behaviour changes with status | `BookingStatus`, `ShowSeatStatus` transitions | Boolean flags suffice |
+| **Repository/Dao** | Persist aggregates | All `*Dao` interfaces | Never raw SQL in service |
+| **DTO** | Decouple API from persistence | All controller I/O | Never expose entities in APIs |
+
+## Project-mandatory patterns
+
+These are required for booking flow — see [DESIGNDOCUMENTATION.md §6](../docs/DESIGNDOCUMENTATION.md#6-booking-saga-orchestration--monolith):
+
+1. **Workflow runner** — `BookingWorkflowRunner` runs steps; compensates LIFO on failure
+2. **Strategy + Factory + Template Method** — mock payment gateways
+3. **Pessimistic lock** — seat locking via dao (not a GoF pattern but mandatory)
+4. **Idempotency key** — safe client retries on `POST /api/bookings`
+
+Do not skip workflow compensation on failure paths.
+
+## Anti-patterns to avoid
+
+- God class doing controller + service + dao work
+- Pattern stacking (Factory → Builder → Strategy for a one-liner)
+- Interfaces with single impl and no test/mock need — add when second impl appears
+- Anemic domain — business rules must live in `service/impl/`, not controllers
+
+## Quick decision tree
+
+```
+Need multiple variants at runtime?     → Strategy (+ Factory if created by key)
+Multi-step transaction with rollback?  → Booking workflow runner + Command steps
+Simplify complex API for one caller?   → Facade
+Fixed set of states?                   → enum + State validation in service
+Persist data?                          → Dao (never in controller)
+External API shape ≠ entity?           → DTO
+```
